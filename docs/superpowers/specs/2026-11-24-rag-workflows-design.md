@@ -137,8 +137,8 @@ Start ─▶ Run label ─▶ Golden set ─▶ Loop over questions ─▶ Call 
 
 | Metric | Over | Definition | Deterministic |
 |---|---|---|---|
-| **Hit rate@k** | q01–q08 | Share of questions where some retrieved chunk has `source == source_file` and contains `answer_marker` (case-insensitive, whitespace collapsed). | yes |
-| **Answer correctness** | q01–q09 | q01–q08: all `expected_keywords` occur in the answer (case-insensitive, whitespace collapsed). q09: the judge says the answer states the information is not in the documents. | mostly |
+| **Hit rate@k** | q01–q08 | Share of questions where some retrieved chunk has `source == source_file` and contains `answer_marker` (case-insensitive, whitespace ignored). | yes |
+| **Answer correctness** | q01–q09 | q01–q08: all `expected_keywords` occur in the answer (case-insensitive, whitespace ignored). q09: the judge says the answer states the information is not in the documents. | mostly |
 | **Faithfulness** | q01–q09 | Share of answers the judge rates "every statement is supported by the retrieved chunks". An abstention counts as faithful. | no |
 | **Context noise** | all retrieved chunks | Boilerplate characters ÷ all characters of all retrieved chunks, using the fixed pattern list. | yes |
 
@@ -148,7 +148,7 @@ faithful and the reason is stored.
 
 ### 7.2 Boilerplate pattern list
 
-One list, defined once in the template source (`workflows/lib/boilerplate.js`) and inlined into 03
+One list, defined once in the template source (`workflows/code/boilerplate.js`) and inlined into 03
 and 04 by the provisioner, so the inspector and the metric always agree. It matches the corpus
 furniture from the corpus spec §3.1: the #1 header line, the #1 disclaimer (also when split across
 lines), `Seite X von Y`, the #4 running head `IT-Leitfaden – Export aus WikiPro 4.2 – …`, and `- n -`
@@ -160,7 +160,7 @@ the generic repetition rule, so the metric measures the fix and does not reuse i
 | Column | Type | Content |
 |---|---|---|
 | `label` | string | the run label |
-| `run_at` | date | start of the run |
+| `run_at` | date | when the run finished |
 | `hit_rate` | number | 0–1 |
 | `correctness` | number | 0–1 |
 | `faithfulness` | number | 0–1 |
@@ -208,7 +208,7 @@ README's instructor section):
 
 Changes to `provisioner/`:
 
-- **Templates:** `workflows/01-index.json` … `05-results.json`, plus `workflows/lib/boilerplate.js`.
+- **Templates:** `workflows/01-index.json` … `05-results.json`, plus `workflows/code/boilerplate.js`.
   New placeholders: `__CHAT_MODEL__` (first chat model from settings, `uni-gpt`),
   `__CHAT_WORKFLOW_ID__`, `__RUNS_TABLE_ID__`, `__GOLDEN_SET__`, `__BOILERPLATE_PATTERNS__`,
   `__DOCLING_URL__`. Webhook nodes get `path: "__ACCOUNT__/chunks"` (resp. `/results`) and

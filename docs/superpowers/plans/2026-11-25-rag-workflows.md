@@ -783,7 +783,7 @@ Note the test expects the preview of 400 × "x" to be 300 × "x" + "…" — `re
 - Create: `workflows/code/score-question.js`, `workflows/code/judge-request.js`, `workflows/code/summarise-run.js`, `workflows/code/results-page.js`
 - Test: `workflows/tests/evaluate.test.mjs`
 
-Evaluate data flow (spec §7): Run label (Set: `label`) → Golden set (Code, 9 items) → Call Chat (Execute Workflow, once per item) → Merge (combine by position with Golden set) → Score question → Judge request (Code, builds the HTTP body) → Judge (HTTP chat completion) → Merge (by position with Score question) → Summarise run → Save run (Data Table insert).
+Evaluate data flow (spec §7): Run label (Set: `label`) → Golden set (Code, 9 items) → Call Chat (Execute Workflow, once per item) → Merge (combine by position with Golden set) → Score question → Judge request (Code, builds the HTTP body) → Judge (HTTP chat completion) → Summarise run (reads the scored questions from "Score question" by position) → Save run (Data Table insert).
 
 Matching rule (golden set header): case-insensitive, **whitespace ignored** → normalise with `toLowerCase().replace(/\s+/g, "")`.
 
@@ -1752,8 +1752,7 @@ Connections: Chat → Question; When called by Evaluate → Question; Question �
 | Score question | code | `__CODE_SCORE_QUESTION__` |
 | Judge request | code | `__CODE_JUDGE_REQUEST__` |
 | Judge | httpRequest | POST `__LITELLM_URL__/v1/chat/completions`, "Lab AI", JSON body `{{ { ...$json, model: "__CHAT_MODEL__" } }}` |
-| Add verdict | merge | combine by position: input 1 = Score question, input 2 = Judge |
-| Summarise run | code | `__CODE_SUMMARISE_RUN__` |
+| Summarise run | code | `__CODE_SUMMARISE_RUN__` — input = Judge responses; reads the scored questions from node "Score question" by position (no Merge: the judge's own `id` would overwrite the question id) |
 | Save run | `n8n-nodes-base.dataTable` | insert row into table id `__RUNS_TABLE_ID__`, map columns automatically |
 
 - [ ] **Step 1: Structural test**: Call Chat references `w2` (the test's `__CHAT_WORKFLOW_ID__`), Save run references `t1`, Golden set code contains the rendered list (render with `__GOLDEN_SET__` = `json.dumps(load_golden_set(<repo>/corpus/golden-set.yaml))` — mount is `/golden-set.yaml` in the container; fall back like `ROOT`), and contains no `problem`/`naive_behaviour` keys.
