@@ -2,7 +2,7 @@
   "name": "03 Chunk inspector",
   "nodes": [
     {
-      "id": "c0a1e3f0-0000-4000-8000-00000000301",
+      "id": "c0a1e3f0-0000-4000-8000-000000000301",
       "name": "Open page",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.2,
@@ -44,14 +44,14 @@
           "name": "Vector DB"
         }
       },
-      "id": "c0a1e3f0-0000-4000-8000-00000000302",
+      "id": "c0a1e3f0-0000-4000-8000-000000000302",
       "position": [
         220,
         0
       ]
     },
     {
-      "id": "c0a1e3f0-0000-4000-8000-00000000303",
+      "id": "c0a1e3f0-0000-4000-8000-000000000303",
       "name": "Build page",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -65,7 +65,7 @@
       }
     },
     {
-      "id": "c0a1e3f0-0000-4000-8000-00000000304",
+      "id": "c0a1e3f0-0000-4000-8000-000000000304",
       "name": "Show page",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
@@ -89,7 +89,7 @@
       }
     },
     {
-      "id": "c0a1e3f0-0000-4000-8000-00000000305",
+      "id": "c0a1e3f0-0000-4000-8000-000000000305",
       "name": "Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -104,7 +104,7 @@
       }
     },
     {
-      "id": "c0a1e3f0-0000-4000-8000-00000000306",
+      "id": "c0a1e3f0-0000-4000-8000-000000000306",
       "name": "Links",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,

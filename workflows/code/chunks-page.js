@@ -26,7 +26,7 @@ for (const p of points) {
 const text = (p) => p.payload?.content ?? "";
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const line = (p) => p.payload?.metadata?.loc?.lines?.from ?? 0;
-let body = `<p class="meta">${plural(points.length, "chunk")} in ${plural(bySource.size, "document")} · <mark>red</mark> = known boilerplate (header, footer, page numbers) · ${new Date().toLocaleString("de-AT")}</p>`;
+let body = `<p class="meta">${plural(points.length, "chunk")} in ${plural(bySource.size, "document")} · <mark>red</mark> = known boilerplate (header, footer, page numbers) · ${new Date().toLocaleString("de-AT", { timeZone: "Europe/Vienna" })}</p>`;
 for (const source of [...bySource.keys()].sort()) {
   const chunks = bySource.get(source).sort((a, b) => line(a) - line(b));
   const total = chunks.reduce((n, p) => n + text(p).length, 0);

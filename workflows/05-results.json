@@ -2,7 +2,7 @@
   "name": "05 Results",
   "nodes": [
     {
-      "id": "c0a1e3f0-0000-4000-8000-00000000501",
+      "id": "c0a1e3f0-0000-4000-8000-000000000501",
       "name": "Open page",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.2,
@@ -33,14 +33,14 @@
         },
         "returnAll": true
       },
-      "id": "c0a1e3f0-0000-4000-8000-00000000502",
+      "id": "c0a1e3f0-0000-4000-8000-000000000502",
       "position": [
         220,
         0
       ]
     },
     {
-      "id": "c0a1e3f0-0000-4000-8000-00000000503",
+      "id": "c0a1e3f0-0000-4000-8000-000000000503",
       "name": "Build page",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -54,7 +54,7 @@
       }
     },
     {
-      "id": "c0a1e3f0-0000-4000-8000-00000000504",
+      "id": "c0a1e3f0-0000-4000-8000-000000000504",
       "name": "Show page",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
@@ -78,7 +78,7 @@
       }
     },
     {
-      "id": "c0a1e3f0-0000-4000-8000-00000000505",
+      "id": "c0a1e3f0-0000-4000-8000-000000000505",
       "name": "Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -93,7 +93,7 @@
       }
     },
     {
-      "id": "c0a1e3f0-0000-4000-8000-00000000506",
+      "id": "c0a1e3f0-0000-4000-8000-000000000506",
       "name": "Links",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
