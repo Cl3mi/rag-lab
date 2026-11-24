@@ -1,0 +1,654 @@
+{
+  "name": "01 Index documents",
+  "nodes": [
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000101",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000102",
+      "name": "Clear collection",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        220,
+        0
+      ],
+      "executeOnce": true,
+      "parameters": {
+        "method": "DELETE",
+        "url": "__QDRANT_URL__/collections/__COLLECTION__",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "qdrantApi",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "qdrantApi": {
+          "id": "__VECTOR_DB_CRED_ID__",
+          "name": "Vector DB"
+        }
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000103",
+      "name": "Read files",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "/lab/docs/*",
+        "options": {}
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000104",
+      "name": "Switch by type",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "c0a1e3f0-0000-4000-8000-000000000191",
+                    "leftValue": "={{ $binary.data.fileExtension }}",
+                    "rightValue": "pdf",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "PDF"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "c0a1e3f0-0000-4000-8000-000000000192",
+                    "leftValue": "={{ $binary.data.fileExtension }}",
+                    "rightValue": "xlsx",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "XLSX"
+            }
+          ]
+        },
+        "looseTypeValidation": false,
+        "options": {}
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000105",
+      "name": "Extract text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        880,
+        -160
+      ],
+      "parameters": {
+        "operation": "pdf",
+        "options": {
+          "keepSource": "both"
+        }
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000106",
+      "name": "Use Docling",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1100,
+        -160
+      ],
+      "disabled": true,
+      "parameters": {
+        "method": "POST",
+        "url": "__DOCLING_URL__/v1/convert/file",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "files",
+              "inputDataFieldName": "data"
+            },
+            {
+              "name": "to_formats",
+              "value": "md"
+            },
+            {
+              "name": "do_ocr",
+              "value": "false"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 300000
+        }
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000107",
+      "name": "Pick text",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        -160
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "__CODE_PICK_TEXT__"
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000108",
+      "name": "Remove boilerplate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        -160
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "__CODE_REMOVE_BOILERPLATE__"
+      },
+      "disabled": true
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000109",
+      "name": "Format fix",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        -160
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "__CODE_FORMAT_FIX__"
+      },
+      "disabled": true
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000110",
+      "name": "Read sheet",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        880,
+        160
+      ],
+      "parameters": {
+        "operation": "xlsx",
+        "options": {}
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000111",
+      "name": "Rows as records",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        160
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "__CODE_ROWS_AS_RECORDS__"
+      },
+      "disabled": true
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000112",
+      "name": "Sheet to text",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        160
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "__CODE_SHEET_TO_TEXT__"
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000113",
+      "name": "Store in Qdrant",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.4,
+      "position": [
+        2020,
+        0
+      ],
+      "parameters": {
+        "mode": "insert",
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "__COLLECTION__",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "credentials": {
+        "qdrantApi": {
+          "id": "__VECTOR_DB_CRED_ID__",
+          "name": "Vector DB"
+        }
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000114",
+      "name": "Embeddings",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1900,
+        220
+      ],
+      "parameters": {
+        "model": "__EMBED_MODEL__",
+        "options": {}
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "__LAB_AI_CRED_ID__",
+          "name": "Lab AI"
+        }
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000115",
+      "name": "Data loader",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        2120,
+        220
+      ],
+      "parameters": {
+        "jsonMode": "expressionData",
+        "jsonData": "={{ $json.text }}",
+        "textSplittingMode": "custom",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "source",
+                "value": "={{ $json.source }}"
+              },
+              {
+                "name": "type",
+                "value": "={{ $json.type }}"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000116",
+      "name": "Text splitter",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        2220,
+        400
+      ],
+      "parameters": {
+        "chunkSize": 800,
+        "chunkOverlap": 100,
+        "options": {}
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000117",
+      "name": "Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -560
+      ],
+      "parameters": {
+        "content": "## 📥 01 Index documents (__ACCOUNT__)\nReads the documents, turns them into text, cuts the text into chunks (800 characters, 100 overlap) and stores them with their embeddings in Qdrant (collection `__COLLECTION__`).\n\nClick **Execute workflow**. Every run starts from an empty collection.\n\nThe grey nodes are **fixes**, switched off. Switch one on (select it, press **D**), run again and compare in the chunk inspector and with **04 Evaluate**.",
+        "width": 500,
+        "height": 280
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000118",
+      "name": "Links",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -260
+      ],
+      "parameters": {
+        "content": "### 🔗 Links\n[Chunk inspector](/webhook/__ACCOUNT__/chunks) – what is stored in Qdrant\n\n[Evaluation results](/webhook/__ACCOUNT__/results) – scores of your 04 Evaluate runs",
+        "width": 500,
+        "height": 140
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000119",
+      "name": "Note: Read files",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        360,
+        160
+      ],
+      "parameters": {
+        "content": "### 📂 Read files\n`/lab/docs/*` reads every file in the document folder. The pattern decides which files are indexed: change it to leave files out.",
+        "width": 300,
+        "height": 160
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000120",
+      "name": "Note: Use Docling",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        960,
+        -600
+      ],
+      "parameters": {
+        "content": "### 🔧 Fix: Use Docling\n**What it does:** sends each PDF to Docling, which detects the layout and returns Markdown: tables as `| … |` rows, headings as `#`.\n\n**Why it matters:** plain extraction flattens tables into loose words. A chunk with numbers but no column names cannot answer a question about them.\n\n**What to look for:** inspector – tables as Markdown rows; results – table questions. Slow on CPU: a run takes minutes.",
+        "width": 380,
+        "height": 400
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000121",
+      "name": "Note: Remove boilerplate",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1360,
+        -600
+      ],
+      "parameters": {
+        "content": "### 🔧 Fix: Remove boilerplate\n**What it does:** deletes lines that repeat within a document (headers, footers) and page numbers.\n\n**Why it matters:** that text ends up in many chunks. It makes chunks look alike to the embedding and wastes space in the prompt.\n\n**What to look for:** inspector – `% boilerplate` drops to about 0; results – retrieval of the right chunk.",
+        "width": 380,
+        "height": 400
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000122",
+      "name": "Note: Format fix",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1760,
+        -600
+      ],
+      "parameters": {
+        "content": "### 🔧 Fix: Format fix\n**What it does:** rejoins words split at a line end (`Pass-` / `wörter`) and joins the lines of a paragraph. Markdown tables, lists and headings stay as they are.\n\n**Why it matters:** a split word never matches the question; broken lines tear sentences apart.\n\n**What to look for:** inspector – whole words and sentences; results – keyword questions.",
+        "width": 380,
+        "height": 400
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000123",
+      "name": "Note: Rows as records",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        960,
+        340
+      ],
+      "parameters": {
+        "content": "### 🔧 Fix: Rows as records\n**What it does:** turns every spreadsheet row into one text (`Thema: … Problem: … Lösung: …`) and fills empty Thema cells from the row above.\n\n**Why it matters:** without it the whole sheet becomes one text that the splitter cuts anywhere: rows lose their column names and their topic.\n\n**What to look for:** inspector – one chunk per row; results – spreadsheet questions.",
+        "width": 380,
+        "height": 400
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000124",
+      "name": "Note: Embedding model",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1760,
+        580
+      ],
+      "parameters": {
+        "content": "### ⚠️ Embedding model\nThis model must be the same as in **02 Chat → Embed question**. Vectors from different models cannot be compared: retrieval returns unrelated chunks (or Qdrant rejects vectors of a different size).",
+        "width": 420,
+        "height": 220,
+        "color": "3"
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Clear collection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear collection": {
+      "main": [
+        [
+          {
+            "node": "Read files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read files": {
+      "main": [
+        [
+          {
+            "node": "Switch by type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch by type": {
+      "main": [
+        [
+          {
+            "node": "Extract text",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract text": {
+      "main": [
+        [
+          {
+            "node": "Use Docling",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Use Docling": {
+      "main": [
+        [
+          {
+            "node": "Pick text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick text": {
+      "main": [
+        [
+          {
+            "node": "Remove boilerplate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove boilerplate": {
+      "main": [
+        [
+          {
+            "node": "Format fix",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format fix": {
+      "main": [
+        [
+          {
+            "node": "Store in Qdrant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read sheet": {
+      "main": [
+        [
+          {
+            "node": "Rows as records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rows as records": {
+      "main": [
+        [
+          {
+            "node": "Sheet to text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sheet to text": {
+      "main": [
+        [
+          {
+            "node": "Store in Qdrant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Store in Qdrant",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Data loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Store in Qdrant",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Text splitter": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Data loader",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -10,7 +10,10 @@ WF_EVALUATE = "04 Evaluate"
 INDEX_FIXES = ("Remove boilerplate", "Format fix", "Rows as records", "Use Docling")
 CHAT_FIXES = ("Score threshold", "Strict prompt")
 DOCS_ALL = "/lab/docs/*"
-DOCS_WITHOUT_2023 = "/lab/docs/!(*_2023*)"  # verified in Task 13; the instructor shows students this pattern
+# n8n 2.48 globs with fast-glob without extglob ("!(…)" never matches) and escapes [ ] ( ) by default,
+# so a brace list is the exclusion that works with the node's default options (verified in Task 13).
+# The instructor shows students this pattern.
+DOCS_WITHOUT_2023 = "/lab/docs/{IT-*,Mitarbeiter*,Projekt-*,*_2025*}"
 RUNNING = {"new", "running", "waiting"}
 
 
