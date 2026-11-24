@@ -26,14 +26,21 @@ report_summary() {
 # Value of KEY in .env (empty if missing).
 lab_env() {
   [[ -f "$LAB_ROOT/.env" ]] || return 0
-  grep -E "^$1=" "$LAB_ROOT/.env" | tail -n1 | cut -d= -f2- || true
+  local value
+  value="$(grep -E "^$1=" "$LAB_ROOT/.env" | tail -n1 | cut -d= -f2- | tr -d '\r')" || true
+  if [[ "$value" =~ ^\"(.*)\"$ || "$value" =~ ^\'(.*)\'$ ]]; then value="${BASH_REMATCH[1]}"; fi
+  printf '%s\n' "$value"
+  return 0
 }
 
 # Replace or append KEY=VALUE in .env.
 set_env_value() {
-  local key="$1" value="$2" file="$LAB_ROOT/.env"
+  local key="$1" value="$2" file="$LAB_ROOT/.env" escaped
+  # Make sure the last line is terminated before appending.
+  if [[ -s "$file" && -n "$(tail -c1 "$file")" ]]; then printf '\n' >> "$file"; fi
+  escaped="$(printf '%s' "$value" | sed -e 's/[\\|&]/\\&/g')"
   if grep -qE "^$key=" "$file" 2>/dev/null; then
-    sed -i "s|^$key=.*|$key=$value|" "$file"
+    sed -i "s|^$key=.*|$key=$escaped|" "$file"
   else
     printf '%s=%s\n' "$key" "$value" >> "$file"
   fi
@@ -56,7 +63,18 @@ compose() {
 require_env() { [[ -f "$LAB_ROOT/.env" ]] || die "No .env - run ./setup.sh first"; }
 
 # Run the provisioner CLI: lab <command> [args]
-lab() { compose run --rm provisioner python -m lab "$@"; }
+# Runs as the calling user so files in state/ stay readable; HOME=/tmp because that uid has no home in the image.
+lab() { compose run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp provisioner python -m lab "$@"; }
+
+# wait_for <name> <cmd...>: retry until cmd succeeds (WAIT_TRIES x WAIT_SLEEP s, default 90 x 2s), else die.
+wait_for() {
+  local name="$1" i; shift
+  for ((i = 0; i < ${WAIT_TRIES:-90}; i++)); do
+    "$@" >/dev/null 2>&1 && return 0
+    sleep "${WAIT_SLEEP:-2}"
+  done
+  die "$name did not become ready - check: docker compose logs $name"
+}
 
 # "<interface> <ipv4>" pairs that students could reach, skipping loopback and Docker bridges.
 candidate_ips() {

@@ -72,3 +72,49 @@ def test_require_env_fails_without_env_file(tmp_path):
 def test_require_env_passes_with_env_file(tmp_path):
     result = bash("require_env; echo reached", tmp_path, env_file="LAB_HOST=x\n")
     assert result.returncode == 0 and "reached" in result.stdout
+
+
+def test_set_env_value_without_trailing_newline(tmp_path):
+    (tmp_path / ".env").write_text("A=1")
+    bash("set_env_value B 2", tmp_path, env_file="A=1")
+    assert (tmp_path / ".env").read_text() == "A=1\nB=2\n"
+
+
+def test_set_env_value_special_characters(tmp_path):
+    result = bash("set_env_value K 'x|y&z\\w'; set_env_value K 'x|y&z\\w'; lab_env K", tmp_path, env_file="K=old\n")
+    assert result.stdout.strip() == "x|y&z\\w"
+
+
+def test_lab_env_strips_quotes_and_crlf(tmp_path):
+    env = 'A="hello world"\nB=\'single\'\nC=plain\r\nD="x\r\n'
+    assert bash("lab_env A", tmp_path, env_file=env).stdout.strip() == "hello world"
+    assert bash("lab_env B", tmp_path, env_file=env).stdout.strip() == "single"
+    assert bash("lab_env C", tmp_path, env_file=env).stdout == "plain\n"
+
+
+def test_lab_env_missing_key_is_empty_and_ok(tmp_path):
+    result = bash("set -e; lab_env NOPE; echo done", tmp_path, env_file="A=1\n")
+    assert result.stdout.strip() == "done" and result.returncode == 0
+
+
+def test_compose_cpu_mode_files(tmp_path):
+    out = bash("compose ps", tmp_path, {"docker": 'echo "$@"'}, env_file="LAB_MODE=cpu\n").stdout
+    assert "compose.cpu.yml" in out and "compose.dev.yml" not in out
+
+
+def test_compose_unknown_mode_dies(tmp_path):
+    result = bash("compose ps", tmp_path, {"docker": 'echo "$@"'}, env_file="LAB_MODE=bogus\n")
+    assert result.returncode == 1 and "Unknown LAB_MODE" in result.stderr
+
+
+def test_wait_for_succeeds_after_retries(tmp_path):
+    script = f'WAIT_TRIES=5 WAIT_SLEEP=0 wait_for svc bash -c \'n=$(cat {tmp_path}/n 2>/dev/null || echo 0); echo $((n+1)) > {tmp_path}/n; [ $n -ge 2 ]\'; echo ok'
+    result = bash(script, tmp_path)
+    assert result.returncode == 0 and "ok" in result.stdout
+
+
+def test_wait_for_times_out(tmp_path):
+    result = bash("WAIT_TRIES=2 WAIT_SLEEP=0 wait_for svc false; echo reached", tmp_path)
+    assert result.returncode == 1
+    assert "svc did not become ready - check: docker compose logs svc" in result.stderr
+    assert "reached" not in result.stdout

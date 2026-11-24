@@ -11,6 +11,14 @@ echo "== labcheck =="
 docker build -q -t labcheck-test labcheck >/dev/null
 docker run --rm labcheck-test pytest -q
 
+echo "== shell syntax =="
+for f in ./*.sh scripts/*.sh; do bash -n "$f" && echo "ok $f"; done
+if command -v shellcheck >/dev/null; then
+  shellcheck -x ./*.sh scripts/*.sh || echo "shellcheck reported warnings (not fatal)"
+else
+  echo "shellcheck not installed (skipped)"
+fi
+
 echo "== host scripts =="
 if [ -d tests ]; then
   python3 -m pytest -q tests

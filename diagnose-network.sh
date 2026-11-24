@@ -14,8 +14,13 @@ if [[ ${#candidates[@]} -eq 0 ]]; then
 else
   for entry in "${candidates[@]}"; do pass "interface ${entry% *} has ${entry#* }"; done
 fi
+lab_ip="$LAB_HOST"
+if [[ ! "$LAB_HOST" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  lab_ip="$(getent hosts "$LAB_HOST" | awk 'NR==1 { print $1 }')"
+  [[ -n "$lab_ip" ]] && info "LAB_HOST $LAB_HOST resolves to $lab_ip"
+fi
 host_found=0
-for entry in "${candidates[@]}"; do [[ "${entry#* }" == "$LAB_HOST" ]] && host_found=1; done
+for entry in "${candidates[@]}"; do [[ "${entry#* }" == "$lab_ip" ]] && host_found=1; done
 if [[ $host_found -eq 1 ]]; then
   pass "LAB_HOST ($LAB_HOST) belongs to this machine"
 else
@@ -31,8 +36,9 @@ else
 fi
 
 section "Local firewall"
-if command -v ufw >/dev/null && sudo -n ufw status 2>/dev/null | grep -q "Status: active"; then
-  if sudo -n ufw status | grep -qE '^80(/tcp)?\s+ALLOW'; then
+ufw_out="$(command -v ufw >/dev/null && sudo -n ufw status 2>/dev/null)"
+if grep -q "Status: active" <<< "$ufw_out"; then
+  if grep -qE '^80(/tcp)?\s+ALLOW' <<< "$ufw_out"; then
     pass "ufw active and allows port 80" "Docker-published ports are not affected by ufw anyway."
   else
     warn "ufw active, no rule for port 80" "Docker-published ports bypass ufw, so this is probably fine. The real test: open /lab-check from a room PC. If blocked: sudo ufw allow 80/tcp"
@@ -45,7 +51,8 @@ fi
 # Docker publishes port 80 through its own iptables rules (bypassing ufw INPUT rules); the room-PC /lab-check test is the real check.
 
 section "Port 80 (Caddy)"
-if ss -ltn 2>/dev/null | awk '{print $4}' | grep -qE '(^|:)80$'; then
+listen_out="$(ss -ltn 2>/dev/null | awk '{print $4}')"
+if grep -qE '(^|:)80$' <<< "$listen_out"; then
   pass "something listens on port 80"
 else
   fail "nothing listens on port 80" "Is the stack running? ./setup.sh"

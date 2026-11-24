@@ -3,18 +3,20 @@
 #   ./show-access.sh                     show current address
 #   ./show-access.sh --ip 192.168.50.10  pick a specific interface address
 #   ./show-access.sh --apply             also make n8n use this address (after the IP changed)
+#   --force                              allow --apply with an address not on this machine
 #   ./show-access.sh --mdns              also announce http://rag-lab.local (sudo)
 set -euo pipefail
 source "$(dirname "$0")/scripts/lib.sh"
 cd "$LAB_ROOT"
 require_env
 
-chosen="" apply=0 mdns=0
+chosen="" apply=0 mdns=0 force=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --ip) chosen="$2"; shift 2 ;;
+    --ip) [[ $# -ge 2 && -n "$2" ]] || die "Usage: --ip <address>"; chosen="$2"; shift 2 ;;
     --apply) apply=1; shift ;;
     --mdns) mdns=1; shift ;;
+    --force) force=1; shift ;;
     *) die "Unknown option $1" ;;
   esac
 done
@@ -29,12 +31,23 @@ for entry in "${candidates[@]}"; do
   info "$entry$marker"
 done
 
+# A hostname LAB_HOST is kept as it is unless --ip is given.
+if [[ -z "$chosen" && -n "$current" && ! "$current" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  chosen="$current"
+fi
 if [[ -z "$chosen" ]]; then
   for entry in "${candidates[@]}"; do [[ "${entry#* }" == "$current" ]] && chosen="$current"; done
 fi
 if [[ -z "$chosen" ]]; then
   [[ ${#candidates[@]} -eq 1 ]] || die "Several addresses - choose one with --ip <address> (and --apply)."
   chosen="${candidates[0]#* }"
+fi
+
+known=0
+for entry in "${candidates[@]}"; do [[ "${entry#* }" == "$chosen" ]] && known=1; done
+if [[ $known -eq 0 && "$chosen" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  warn "$chosen is not an address of this machine"
+  [[ $apply -eq 0 || $force -eq 1 ]] || die "Refusing --apply with an unknown address (add --force to override)."
 fi
 
 if [[ "$chosen" != "$current" ]]; then
@@ -52,6 +65,8 @@ if [[ $mdns -eq 1 ]]; then
   command -v avahi-publish >/dev/null || die "avahi-publish missing: sudo apt install avahi-utils"
   sudo systemctl stop rag-lab-mdns 2>/dev/null || true
   sudo systemd-run --unit rag-lab-mdns --collect avahi-publish -a -R rag-lab.local "$chosen" >/dev/null
+  sleep 1
+  systemctl is-active --quiet rag-lab-mdns || die "avahi-publish exited - is avahi-daemon running?"
   pass "Announcing http://rag-lab.local -> $chosen (stop: sudo systemctl stop rag-lab-mdns)"
 fi
 

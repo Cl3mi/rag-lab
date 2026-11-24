@@ -11,7 +11,11 @@ command -v docker >/dev/null || die "Docker is not installed."
 docker compose version >/dev/null 2>&1 || die "Docker Compose v2 is missing (docker compose ...)."
 
 if [[ ! -f .env ]]; then
+  if docker volume inspect rag-lab_postgres-data >/dev/null 2>&1; then
+    die "Docker volumes from an earlier install exist, but .env is new. Restore the old .env, or wipe everything with: docker compose down -v"
+  fi
   cp .env.example .env
+  chmod 600 .env
   echo "Created .env from .env.example."
 fi
 case "${1:-}" in
@@ -40,26 +44,30 @@ if [[ "$MODE" == "gpu" ]]; then
     || die "Set UNI_API_BASE and UNI_API_KEY in .env (or run ./setup.sh --dev to test without them)."
   grep -q "REPLACE-WITH-UNI-MODEL-ID" litellm/config.yaml \
     && die "Put the university model IDs into litellm/config.yaml (search for REPLACE-WITH-UNI-MODEL-ID)."
-  docker run --rm --gpus all "ollama/ollama:$(lab_env OLLAMA_VERSION)" nvidia-smi -L >/dev/null 2>&1 \
-    || die "Docker cannot see the GPUs. Check the NVIDIA Container Toolkit (nvidia-ctk runtime configure)."
+  # The ollama image's entrypoint is /bin/ollama, so override it to run nvidia-smi.
+  if ! gpu_out="$(docker run --rm --gpus all --entrypoint nvidia-smi "ollama/ollama:$(lab_env OLLAMA_VERSION)" -L 2>&1)"; then
+    echo "$gpu_out" >&2
+    die "Docker cannot see the GPUs. Check the NVIDIA Container Toolkit (nvidia-ctk runtime configure)."
+  fi
 fi
 
 mkdir -p state lab/docs lab/docs-later
 
 section "Starting containers (mode: $MODE)"
-compose build
+compose --profile tools build
 compose up -d
 
-section "Downloading embedding models"
-for _ in $(seq 1 30); do compose exec -T ollama ollama list >/dev/null 2>&1 && break; sleep 2; done
-IFS=',' read -ra models <<< "$(lab_env LAB_OLLAMA_MODELS)"
-for model in "${models[@]}"; do compose exec -T ollama ollama pull "$model"; done
+section "Waiting for services"
+wait_for ollama compose exec -T ollama ollama list
+wait_for n8n compose exec -T n8n node -e "fetch('http://localhost:5678/healthz/readiness').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+wait_for litellm compose exec -T litellm python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness')"
 
-section "Waiting for n8n"
-for _ in $(seq 1 90); do
-  compose exec -T n8n node -e "fetch('http://localhost:5678/healthz/readiness').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" \
-    && break
-  sleep 2
+section "Downloading embedding models"
+IFS=',' read -ra models <<< "$(lab_env LAB_OLLAMA_MODELS)"
+for model in "${models[@]}"; do
+  model="${model#"${model%%[![:space:]]*}"}"; model="${model%"${model##*[![:space:]]}"}"
+  [[ -n "$model" ]] || continue
+  compose exec -T ollama ollama pull "$model"
 done
 
 section "Provisioning accounts"

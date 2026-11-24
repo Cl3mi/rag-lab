@@ -5,5 +5,5 @@ source "$(dirname "$0")/scripts/lib.sh"
 cd "$LAB_ROOT"
 require_env
 read -r -p "Revoke all student API keys? Students lose model access immediately. [y/N] " answer
-[[ "$answer" =~ ^[yYjJ]$ ]] || { echo "Aborted."; exit 1; }
+[[ "${answer,,}" =~ ^(y|yes|j|ja)$ ]] || { echo "Aborted."; exit 1; }
 lab revoke-keys
