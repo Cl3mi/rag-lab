@@ -34,3 +34,14 @@ def test_multiline_cells_and_key_row(tmp_path):
     assert key[0] is None
     assert "UID-Nummer und PLZ" in key[2]
     assert ws["C3"].alignment.wrap_text
+
+
+def test_deterministic_and_dated(tmp_path):
+    import time
+
+    data = yaml.safe_load(SRC.read_text(encoding="utf-8"))
+    a = render_workbook(data, tmp_path / "a.xlsx").read_bytes()
+    time.sleep(1.1)
+    b = render_workbook(data, tmp_path / "b.xlsx").read_bytes()
+    assert a == b
+    assert load_workbook(tmp_path / "a.xlsx").properties.modified.year == 2024

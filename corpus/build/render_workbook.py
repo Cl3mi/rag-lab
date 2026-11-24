@@ -1,4 +1,6 @@
 """Writes the lessons-learned knowledge base the way its Excel-loving maintainer keeps it."""
+import re
+import zipfile
 from datetime import datetime
 from pathlib import Path
 
@@ -29,4 +31,18 @@ def render_workbook(data: dict, out_path: Path) -> Path:
     wb.properties.created = datetime(2024, 8, 12, 9, 0)
     wb.properties.modified = datetime(2024, 8, 12, 9, 0)
     wb.save(out_path)
+    _normalize_zip(out_path)
     return out_path
+
+
+def _normalize_zip(path: Path) -> None:
+    """openpyxl stamps 'modified' with now and zip entries with build time; pin both."""
+    with zipfile.ZipFile(path) as zin:
+        entries = [(info.filename, zin.read(info.filename)) for info in zin.infolist()]
+    with zipfile.ZipFile(path, "w") as zout:
+        for name, content in entries:
+            if name == "docProps/core.xml":
+                content = re.sub(
+                    rb"(<dcterms:modified[^>]*>)[^<]*(</dcterms:modified>)", rb"\g<1>2024-08-12T09:00:00Z\g<2>", content
+                )
+            zout.writestr(zipfile.ZipInfo(name, date_time=(2024, 8, 12, 9, 0, 0)), content, compress_type=zipfile.ZIP_DEFLATED)

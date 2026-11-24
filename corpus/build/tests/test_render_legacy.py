@@ -30,3 +30,11 @@ def test_output_is_deterministic(tmp_path):
     a = render_legacy_pdf(SOURCE, tmp_path / "a.pdf", running_head="K", title="T").read_bytes()
     b = render_legacy_pdf(SOURCE, tmp_path / "b.pdf", running_head="K", title="T").read_bytes()
     assert a == b
+
+
+def test_word_spacing_is_reset_for_unjustified_lines(tmp_path):
+    out = render_legacy_pdf(SOURCE + "\n\n## Schlussüberschrift", tmp_path / "x.pdf", running_head="K", title="T")
+    content = b"".join(p.get_contents().get_data() for p in PdfReader(out).pages).decode("latin-1")
+    blocks = content.split("BT")
+    heading = next(b for b in blocks if "Schluss" in b)
+    assert "0 Tw" in heading

@@ -45,7 +45,7 @@ def render_legacy_pdf(source: str, out_path: Path, *, running_head: str, title: 
     c.setTitle(title)
     c.setAuthor("Interne IT")
     c.setCreator("WikiPro 4.2")
-    c._doc.info.producer = PRODUCER
+    c.setProducer(PRODUCER)
 
     page = 1
     y = 0.0
@@ -71,8 +71,7 @@ def render_legacy_pdf(source: str, out_path: Path, *, running_head: str, title: 
         t = c.beginText(MARGIN, y)
         t.setFont(font, size)
         gaps = text.count(" ")
-        if justify and gaps:
-            t.setWordSpace((BODY_W - stringWidth(text, font, size)) / gaps)
+        t.setWordSpace((BODY_W - stringWidth(text, font, size)) / gaps if justify and gaps else 0)
         t.textOut(text)
         c.drawText(t)
 
