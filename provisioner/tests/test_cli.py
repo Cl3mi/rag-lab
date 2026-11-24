@@ -35,3 +35,17 @@ def test_reset_unknown_name_lists_known_names(capsys):
     from lab.__main__ import main
     assert main(["reset", "nobody"]) == 2
     assert "student01" in capsys.readouterr().err
+
+
+def test_reset_accepts_the_check_account_name(monkeypatch):
+    from lab import __main__ as cli
+
+    class Stop(Exception):
+        pass
+
+    def stop(*args, **kwargs):
+        raise Stop  # validation passed and main moved on to settings
+
+    monkeypatch.setattr(cli.Settings, "from_env", stop)
+    with pytest.raises(Stop):
+        cli.main(["reset", "ragcheck"])

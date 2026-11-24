@@ -2,7 +2,7 @@ import json
 import random
 import re
 
-from lab.accounts import ACCOUNT_NAMES, AccountStore, generate_password
+from lab.accounts import ACCOUNT_NAMES, CHECK_ACCOUNT, AccountStore, generate_password
 
 
 def test_account_names_are_8_students_and_2_tutors():
@@ -46,3 +46,11 @@ def test_save_is_atomic_and_owner_only(tmp_path):
     AccountStore.load(path, "lab.local", random.Random(1))
     assert os.stat(path).st_mode & 0o777 == 0o600
     assert [p.name for p in tmp_path.iterdir()] == ["accounts.json"]
+
+
+def test_provisioned_adds_the_hidden_check_account():
+    store = AccountStore({}, "lab.local", random.Random(1))
+    assert [a.name for a in store.provisioned()] == ACCOUNT_NAMES + [CHECK_ACCOUNT]
+    assert len(store.accounts()) == 10
+    assert store.get("ragcheck").email == "ragcheck@lab.local"
+    assert store.get("ragcheck").display_name == ("Rag", "Check")

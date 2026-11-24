@@ -10,8 +10,8 @@ require_env
 
 [[ $# -gt 0 ]] || die "Usage: ./reset.sh <account...> | --all"
 for arg in "$@"; do
-  [[ "$arg" == "--all" || "$arg" =~ ^(student0[1-8]|tutor0[12])$ ]] \
-    || die "Unknown account '$arg' (use student01-08, tutor01-02 or --all)"
+  [[ "$arg" == "--all" || "$arg" =~ ^(student0[1-8]|tutor0[12]|ragcheck)$ ]] \
+    || die "Unknown account '$arg' (use student01-08, tutor01-02, ragcheck or --all)"
 done
 read -r -p "This deletes all work in: $* . Continue? [y/N] " answer
 [[ "${answer,,}" =~ ^(y|yes|j|ja)$ ]] || { echo "Aborted."; exit 1; }

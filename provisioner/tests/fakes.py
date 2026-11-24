@@ -17,7 +17,9 @@ class FakeN8nServer:
         self.archived = {}  # email -> {id: workflow}
         self.fail_login = {}  # email -> HTTP status that login should fail with
         self.logins = {}  # email -> number of login calls
-        self.deleted = []  # ("workflow" | "credential" | "user", id)
+        self.deleted = []  # ("workflow" | "credential" | "user" | "table", id)
+        self.tables = {}  # email -> {id: {"name", "columns"}}
+        self.active = set()  # published workflow ids
 
     def client(self):
         return FakeN8nClient(self)
@@ -99,6 +101,29 @@ class FakeN8nClient:
         source = self.s.archived if archived else self.s.workflows
         del source[self.email][wid]
         self.s.deleted.append(("workflow", wid))
+
+    def personal_project_id(self):
+        return f"p-{self.email}"
+
+    def list_data_tables(self, project_id):
+        return [{"id": i, "name": t["name"]} for i, t in self.s.tables.get(self.email, {}).items()]
+
+    def create_data_table(self, project_id, name, columns):
+        tid = f"t{next(_ids)}"
+        self.s.tables.setdefault(self.email, {})[tid] = {"name": name, "columns": columns}
+        return tid
+
+    def delete_data_table(self, project_id, table_id):
+        del self.s.tables[self.email][table_id]
+        self.s.deleted.append(("table", table_id))
+
+    def get_workflow(self, wid):
+        wf = self.s.workflows[self.email][wid]
+        return {**wf, "id": wid, "versionId": f"v-{wid}", "active": wid in self.s.active}
+
+    def activate_workflow(self, wid, version_id):
+        assert version_id == f"v-{wid}"
+        self.s.active.add(wid)
 
 
 class FakeLiteLLM:

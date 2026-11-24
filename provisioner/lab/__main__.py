@@ -7,7 +7,7 @@ from pathlib import Path
 import httpx
 
 from .access import terminal_qr, write_png
-from .accounts import ACCOUNT_NAMES, AccountStore
+from .accounts import ACCOUNT_NAMES, CHECK_ACCOUNT, AccountStore
 from .checks import format_results, run_checks, run_load
 from .config import Settings
 from .handouts import render_handouts
@@ -15,7 +15,7 @@ from .litellm import LiteLLMClient
 from .n8n import N8nClient
 from .provision import ProvisionError, Provisioner
 from .qdrant import QdrantClient
-from .templates import load_templates
+from .templates import load_code, load_golden_set, load_templates
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -56,9 +56,9 @@ def main(argv: list[str] | None = None) -> int:
         if not args.all and not args.names:
             print("Name the accounts to reset (e.g. student03) or pass --all.", file=sys.stderr)
             return 2
-        unknown = [name for name in args.names if name not in ACCOUNT_NAMES]
+        unknown = [name for name in args.names if name not in ACCOUNT_NAMES + [CHECK_ACCOUNT]]
         if unknown:
-            print(f"Unknown account(s): {', '.join(unknown)}. Known: {', '.join(ACCOUNT_NAMES)}", file=sys.stderr)
+            print(f"Unknown account(s): {', '.join(unknown)}. Known: {', '.join(ACCOUNT_NAMES + [CHECK_ACCOUNT])}", file=sys.stderr)
             return 2
 
     settings = Settings.from_env()
@@ -81,8 +81,10 @@ def main(argv: list[str] | None = None) -> int:
         print(format_results(results))
         return 0 if all(r.ok for r in results) else 1
 
+    workflows_dir = Path(settings.workflows_dir)
     provisioner = Provisioner(settings, store, n8n_factory, litellm, qdrant,
-                              load_templates(Path(settings.workflows_dir)))
+                              load_templates(workflows_dir), code=load_code(workflows_dir),
+                              golden_set=load_golden_set(Path(settings.golden_set)))
     if args.command == "setup":
         try:
             provisioner.setup()

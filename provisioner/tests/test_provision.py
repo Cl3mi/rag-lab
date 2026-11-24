@@ -18,6 +18,22 @@ TEMPLATE = json.dumps({
 })
 
 
+def tpl(name, **params):
+    return json.dumps({"name": name, "nodes": [{"parameters": params}], "connections": {}, "settings": {}})
+
+
+TEMPLATES = [
+    ("00.json", TEMPLATE),
+    ("02-chat.json", tpl("02 Chat", m="__CHAT_MODEL__", code="__CODE_ANSWER__")),
+    ("03-chunks.json", tpl("03 Chunk inspector", path="__ACCOUNT__/chunks")),
+    ("04-evaluate.json", tpl("04 Evaluate", chat="__CHAT_WORKFLOW_ID__", table="__RUNS_TABLE_ID__",
+                             golden="__GOLDEN_SET__")),
+    ("05-results.json", tpl("05 Results", table="__RUNS_TABLE_ID__")),
+]
+ALL_WORKFLOWS = sorted(json.loads(t)["name"] for _, t in TEMPLATES)
+CODE = {"__CODE_ANSWER__": "return [];"}
+GOLDEN = [{"id": "q01", "question": "Wie?"}]
+
 LOG = []
 
 
@@ -29,7 +45,7 @@ def env(tmp_path):
     })
     store = AccountStore.load(tmp_path / "accounts.json", "lab.local", random.Random(1))
     server, litellm, qdrant = FakeN8nServer(), FakeLiteLLM(), FakeQdrant()
-    prov = Provisioner(settings, store, server.client, litellm, qdrant, [("00.json", TEMPLATE)], log=LOG.append)
+    prov = Provisioner(settings, store, server.client, litellm, qdrant, TEMPLATES, code=CODE, golden_set=GOLDEN, log=LOG.append)
     LOG.clear()
     return prov, server, litellm, qdrant, store
 
@@ -43,13 +59,13 @@ def test_setup_provisions_owner_users_keys_credentials_and_workflows(env):
     prov.setup()
     assert server.deleted == [] and prov.qdrant.deleted == []
     assert server.owner == ("owner@lab.local", "Owner-1234")
-    assert len(server.users) == 10
+    assert len(server.users) == 11
     acc = store.get("student03")
     creds = creds_of(server, acc.email)
     assert creds[CRED_LAB_AI]["data"] == {"apiKey": acc.litellm_key, "url": "http://litellm:4000/v1"}
     assert creds[CRED_VECTOR_DB]["data"] == {"qdrantUrl": "http://qdrant:6333", "apiKey": "qk"}
     assert litellm.keys[acc.litellm_key] == "student03"
-    (wf,) = server.workflows[acc.email].values()
+    wf = next(w for w in server.workflows[acc.email].values() if w["name"] == "00 Connection test")
     assert wf["nodes"][0]["parameters"] == {"c": "student03", "a": "student03", "l": "http://litellm:4000",
                                             "q": "http://qdrant:6333", "e": "embed-bge-m3"}
     lab_ai_id = next(i for i, c in server.credentials[acc.email].items() if c["name"] == CRED_LAB_AI)
@@ -62,10 +78,10 @@ def test_setup_is_idempotent_and_keeps_student_work(env):
     email = store.get("student01").email
     server.workflows[email]["mine"] = {"name": "My experiment"}
     prov.setup()
-    assert len(server.users) == 10
-    assert len(litellm.keys) == 10
+    assert len(server.users) == 11
+    assert len(litellm.keys) == 11
     assert len(server.credentials[email]) == 2
-    assert sorted(w["name"] for w in server.workflows[email].values()) == ["00 Connection test", "My experiment"]
+    assert sorted(w["name"] for w in server.workflows[email].values()) == sorted([*ALL_WORKFLOWS, "My experiment"])
 
 
 def test_setup_recreates_user_whose_password_is_unknown(env):
@@ -202,8 +218,8 @@ def test_reset_wipes_and_reprovisions_only_named_accounts(env):
     server.workflows[s1]["mine"] = {"name": "My experiment"}
     server.workflows[s2]["mine"] = {"name": "My experiment"}
     prov.reset(["student01"])
-    assert [w["name"] for w in server.workflows[s1].values()] == ["00 Connection test"]
-    assert len(server.workflows[s2]) == 2
+    assert sorted(w["name"] for w in server.workflows[s1].values()) == ALL_WORKFLOWS
+    assert len(server.workflows[s2]) == len(ALL_WORKFLOWS) + 1
     assert qdrant.deleted == ["student01"]
 
 
@@ -247,7 +263,7 @@ def test_reset_recovers_account_with_changed_password(env):
     server.users[acc.email]["password"] = "x"
     prov.reset(["student05"])
     server.client().login(acc.email, acc.password)  # raises if the stored password does not work
-    assert [w["name"] for w in server.workflows[acc.email].values()] == ["00 Connection test"]
+    assert sorted(w["name"] for w in server.workflows[acc.email].values()) == ALL_WORKFLOWS
     assert any("login failed - user recreated" in m for m in LOG)
 
 
@@ -258,7 +274,7 @@ def test_reset_recreates_missing_user(env):
     del server.users[acc.email]
     prov.reset(["student06"])
     server.client().login(acc.email, acc.password)
-    assert len(server.workflows[acc.email]) == 1
+    assert len(server.workflows[acc.email]) == len(ALL_WORKFLOWS)
 
 
 def test_reset_login_429_raises_and_deletes_nothing(env):
@@ -280,3 +296,48 @@ def test_setup_updates_vector_db_credential_every_run(env):
     prov.setup()
     assert cred_id(server, acc.email, CRED_VECTOR_DB) == vid
     assert creds_of(server, acc.email)[CRED_VECTOR_DB]["data"]["apiKey"] == "qk"
+
+
+def test_setup_creates_table_links_chat_and_publishes_pages(env):
+    prov, server, _, _, store = env
+    prov.setup()
+    acc = store.get("student03")
+    (table_id, table), = server.tables[acc.email].items()
+    assert table["name"] == "Evaluation runs"
+    assert [c["name"] for c in table["columns"]] == ["label", "run_at", "hit_rate", "correctness",
+                                                    "faithfulness", "context_noise", "details"]
+    wfs = {w["name"]: (i, w) for i, w in server.workflows[acc.email].items()}
+    chat_id = wfs["02 Chat"][0]
+    params = wfs["04 Evaluate"][1]["nodes"][0]["parameters"]
+    assert params["chat"] == chat_id and params["table"] == table_id
+    assert json.loads(params["golden"]) == GOLDEN
+    assert wfs["02 Chat"][1]["nodes"][0]["parameters"] == {"m": "uni-gpt", "code": "return [];"}
+    assert {wfs["03 Chunk inspector"][0], wfs["05 Results"][0]} <= server.active
+    assert wfs["04 Evaluate"][0] not in server.active
+
+
+def test_setup_twice_keeps_table_and_workflows(env):
+    prov, server, _, _, store = env
+    prov.setup()
+    email = store.get("student03").email
+    tables, wfs = dict(server.tables[email]), dict(server.workflows[email])
+    prov.setup()
+    assert server.tables[email] == tables and server.workflows[email].keys() == wfs.keys()
+
+
+def test_setup_also_provisions_the_check_account(env):
+    prov, server, _, _, store = env
+    prov.setup()
+    assert "ragcheck@lab.local" in server.users
+    assert "ragcheck" not in [a.name for a in store.accounts()]
+
+
+def test_reset_drops_and_recreates_the_table(env):
+    prov, server, _, _, store = env
+    prov.setup()
+    email = store.get("student03").email
+    (old,) = server.tables[email]
+    prov.reset(["student03"])
+    assert ("table", old) in server.deleted
+    (new,) = server.tables[email]
+    assert new != old

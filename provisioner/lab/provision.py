@@ -1,4 +1,5 @@
 """Brings n8n, LiteLLM and Qdrant into the state the lab needs (spec §2.4)."""
+import json
 from typing import Callable
 
 from .accounts import Account, AccountStore
@@ -8,6 +9,13 @@ from .templates import render
 
 CRED_LAB_AI = "Lab AI"
 CRED_VECTOR_DB = "Vector DB"
+TABLE_RUNS = "Evaluation runs"
+RUNS_COLUMNS = [{"name": "label", "type": "string"}, {"name": "run_at", "type": "date"},
+                {"name": "hit_rate", "type": "number"}, {"name": "correctness", "type": "number"},
+                {"name": "faithfulness", "type": "number"}, {"name": "context_noise", "type": "number"},
+                {"name": "details", "type": "string"}]
+WF_CHAT = "02 Chat"
+PAGES = ("03 Chunk inspector", "05 Results")  # published, so their webhook URLs work
 
 
 class ProvisionError(RuntimeError):
@@ -16,13 +24,16 @@ class ProvisionError(RuntimeError):
 
 class Provisioner:
     def __init__(self, settings: Settings, store: AccountStore, n8n_factory: Callable, litellm, qdrant,
-                 templates: list[tuple[str, str]], log: Callable[[str], None] = print):
+                 templates: list[tuple[str, str]], code: dict[str, str] | None = None,
+                 golden_set: list[dict] | None = None, log: Callable[[str], None] = print):
         self.settings = settings
         self.store = store
         self.n8n_factory = n8n_factory
         self.litellm = litellm
         self.qdrant = qdrant
         self.templates = templates
+        self.code = code or {}
+        self.golden_set = golden_set or []
         self.log = log
 
     # ---- public commands
@@ -32,7 +43,7 @@ class Provisioner:
         owner = self._owner_session()
         users = {user["email"]: user for user in owner.list_users()}
         failed = []
-        for acc in self.store.accounts():
+        for acc in self.store.provisioned():
             try:
                 session = self._ensure_user(owner, users.get(acc.email), acc)
                 self._ensure_key(acc)
@@ -69,9 +80,9 @@ class Provisioner:
             self.log(f"{acc.name}: reset")
 
     def revoke_keys(self) -> None:
-        keys = [acc.litellm_key for acc in self.store.accounts() if acc.litellm_key]
+        keys = [acc.litellm_key for acc in self.store.provisioned() if acc.litellm_key]
         self.litellm.delete_keys(keys)
-        for acc in self.store.accounts():
+        for acc in self.store.provisioned():
             acc.litellm_key = None
         self.store.save()
         self.log(f"Revoked {len(keys)} keys")
@@ -140,6 +151,10 @@ class Provisioner:
         else:
             creds[CRED_VECTOR_DB] = session.create_credential(CRED_VECTOR_DB, "qdrantApi", vector_db)
 
+        project = session.personal_project_id()
+        tables = {t["name"]: t["id"] for t in session.list_data_tables(project)}
+        table_id = tables.get(TABLE_RUNS) or session.create_data_table(project, TABLE_RUNS, RUNS_COLUMNS)
+
         values = {
             "__LAB_AI_CRED_ID__": creds[CRED_LAB_AI],
             "__VECTOR_DB_CRED_ID__": creds[CRED_VECTOR_DB],
@@ -148,12 +163,24 @@ class Provisioner:
             "__LITELLM_URL__": self.settings.litellm_url,
             "__QDRANT_URL__": self.settings.qdrant_url,
             "__EMBED_MODEL__": self.settings.embed_models[0],
+            "__CHAT_MODEL__": self.settings.chat_model,
+            "__DOCLING_URL__": self.settings.docling_url,
+            "__RUNS_TABLE_ID__": table_id,
+            "__GOLDEN_SET__": json.dumps(self.golden_set, ensure_ascii=False),
+            **self.code,
         }
-        existing = {wf["name"] for wf in session.list_workflows()}
-        for _, template in self.templates:
+        existing = {wf["name"]: wf["id"] for wf in session.list_workflows()}
+        for _, template in self.templates:  # filename order: 02 Chat is created before 04 Evaluate needs its id
+            if WF_CHAT in existing:
+                values["__CHAT_WORKFLOW_ID__"] = existing[WF_CHAT]
             workflow = render(template, values)
             if workflow["name"] not in existing:
-                session.create_workflow(workflow)
+                existing[workflow["name"]] = session.create_workflow(workflow)
+        for name in PAGES:
+            if name in existing:
+                wf = session.get_workflow(existing[name])
+                if not wf["active"]:
+                    session.activate_workflow(wf["id"], wf["versionId"])
 
     def _wipe(self, session, acc: Account) -> None:
         for wf in session.list_workflows():
@@ -162,4 +189,7 @@ class Provisioner:
             session.delete_workflow(wf["id"], archived=True)
         for cred in session.list_credentials():
             session.delete_credential(cred["id"])
+        project = session.personal_project_id()
+        for table in session.list_data_tables(project):
+            session.delete_data_table(project, table["id"])
         self.qdrant.delete_collection(acc.collection)
