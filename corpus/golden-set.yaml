@@ -24,7 +24,7 @@
   expected_keywords: ["40"]
   answer_marker: Deutschland
   problem: tables, old-version
-  naive_behaviour: Table flattened ("Deutschland40,00 €"); answers 35 € from the 2023 version or mixes both.
+  naive_behaviour: Table flattened ("Deutschland 40,00 €", empty cell invisible); answers 35 € from the 2023 version or mixes both.
   fixed_behaviour: 40 € (Docling table, 2023 file excluded).
 - id: q04
   question: Welche Nebenkosten sind erstattungsfähig?

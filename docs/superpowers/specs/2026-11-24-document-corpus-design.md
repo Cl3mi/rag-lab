@@ -221,14 +221,17 @@ Two extraction paths are used, matching what the lab pipeline will do:
 | #3 | Contains `35,00 €` in the Deutschland row and `120 €`; does not contain `WLAN`; contains no word like "veraltet" or "ersetzt". |
 | #4 | The simple extraction contains `Pass-` followed by a line break and `wörter`, and the same for `Bereitschafts-`/`hotline` and `Ticket-`/`portal` (any split position). After `format_fix.py`, the whole words `Passwörter`, `Bereitschaftshotline` and `Ticketportal` are present. `Producer` is `WikiPro 4.2 PDF Export`. |
 | #1–#3 | The simple extraction has no hyphen-plus-line-break artefacts (lowercase letter, `-`, line break, lowercase letter; breaks after real compound hyphens like "E-\nMail" don't count). |
-
-Note on n8n's simple extraction (verified in n8n 2.48.8, `parseText` in n8n-nodes-base): text items on
-the same baseline are joined **without** a separator, and a change of baseline starts a new line. So a
-table row like `Deutschland | 40,00 € | (empty)` comes out as `Deutschland40,00 €`. The checks compare
-with whitespace removed where that matters.
 | #5 | Exactly one sheet named `Lessons Learned`; the header matches; the `Thema` column is empty in all rows except the first of each group; at least 3 `Lösung` cells contain a line break; the key row has an empty `Thema`. |
 | All PDFs | The "Über uns" paragraph appears verbatim in each (compared with all whitespace removed; for #4 after the format fix). |
 | Golden set | For each question with a source: every expected keyword and the answer marker occur in that file's "fixed" extraction: Docling for #1–#3, the format-fixed simple extraction for #4, the cell text for #5. For q09: "Weiterbildungsbudget" occurs in no file, and #1's Weiterbildung section contains no € amount. |
+
+Note on n8n's simple extraction (verified in n8n 2.48.8, `parseText` in n8n-nodes-base): text items on
+the same baseline are joined **without** a separator, and a change of baseline starts a new line.
+pdfjs itself, however, inserts a synthetic `" "` item where there is a visible gap between two items
+on one baseline (observed on the first build: `"Deutschland"`, `" "`, `"40,00 €"`, all at y = 312.75).
+So a table row like `Deutschland | 40,00 € | (empty)` comes out as `Deutschland 40,00 €`: a single
+space, and nothing marks the empty cell.
+The checks compare with whitespace removed where that matters.
 
 The simple-extraction checks for #2 encode how we expect n8n's PDF library to behave. If one fails
 on the first build, the layout or the check is adjusted deliberately (and this spec updated); the
