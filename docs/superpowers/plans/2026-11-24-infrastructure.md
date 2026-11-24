@@ -73,7 +73,7 @@ lab/docs/.gitkeep  lab/docs-later/.gitkeep
 state/                        # gitignored: accounts.json, handouts.html, access.png
 ```
 
-Provisioner tests run inside its container: `docker compose run --rm --no-deps --build provisioner pytest -q`.
+Provisioner tests run inside its container: `docker compose run --rm --no-deps --build provisioner pytest -q`. **Since Task 11, use `./run-tests.sh` instead.** It runs all suites without needing a `.env`. Never fill `.env` with placeholder secrets, because `setup.sh` only fills *empty* values.
 The repo's `workflows/` folder is mounted at `/workflows` so template tests can read the shipped templates.
 From Task 11 on, the provisioner service reads `.env`, so it must exist (`touch .env` before `setup.sh` has run once).
 
@@ -3090,6 +3090,13 @@ try: print(urllib.request.urlopen(r).status)
 except urllib.error.HTTPError as e: print(e.code)"
 ```
 Expected: a status that `LiteLLMClient.key_is_valid` maps to False (400/401/404). If it's a different code, adjust `key_is_valid` and its test. Then run `./revoke-keys.sh` (answer y) followed by `./setup.sh --dev`. Expected: revocation succeeds. Setup issues new keys and updates each "Lab AI" credential in place, and **nothing is deleted**: a workflow you created in student01 before this step still exists. Finally, log in as student01 and run **00 Connection test** again. The embedding node must be green, which proves the PATCHed key really arrived (n8n redacts the key, so this is the only way to see it).
+
+- [ ] **Step 7c: Verify healthchecks and the base64 embedding path**
+
+```bash
+docker compose -f docker-compose.yml -f compose.cpu.yml -f compose.dev.yml ps --format '{{.Service}} {{.Health}}'
+```
+Expected: n8n, postgres, litellm and docling show `healthy`. The docling healthcheck has not been verified in the image yet. If it is `unhealthy`, run `docker compose ... exec docling python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:5001/health').status)"` and fix the healthcheck. `./check.sh` must show PASS for `embedding embed-bge-m3 (base64, as n8n requests it)`.
 
 - [ ] **Step 8: Run all unit tests once more**
 
