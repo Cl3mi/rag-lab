@@ -1,7 +1,7 @@
 # Document Corpus — Design Spec (sub-project 2)
 
 **Date:** 2026-11-24
-**Status:** Approved in brainstorming, pending written-spec review
+**Status:** Approved; implemented on branch corpus
 **Parent spec:** `2026-11-24-n8n-rag-lab-design.md` (§3 is replaced by this document)
 
 ## 1. Purpose
@@ -31,7 +31,7 @@ All documents are in **German**. All names, phone numbers, email addresses and d
 
 ## 3. The corpus
 
-Five files in `lab/docs/`, covering four domains. `lab/docs-later/` is no longer used by the corpus.
+Five files in `lab/docs/`, covering four domains. The former `lab/docs-later/` directory has been removed.
 
 | # | File | Domain | Pages / size | Built-in problem | Fix in the pipeline (sub-project 3) |
 |---|---|---|---|---|---|
@@ -55,9 +55,9 @@ office in Vienna, about 120 employees, IT and management consulting for medium-s
 **#1 Mitarbeiterhandbuch** (Version 4.0, Stand Jänner 2025)
 - Header on every page: `MCIT Consulting GmbH · Mitarbeiterhandbuch · INTERN – VERTRAULICH`
 - Footer on every page: `Dieses Dokument ist ausschließlich für den internen Gebrauch bestimmt. Eine Weitergabe an Dritte ist nur mit schriftlicher Zustimmung der Geschäftsführung zulässig.` plus `Seite X von Y`
-- Sections: Über uns, Arbeitszeit, Home-Office, Krankmeldung, Urlaub, Weiterbildung, Ansprechpersonen.
+- Sections: Über uns, Willkommen bei MCIT, Arbeitszeit, Home-Office, Krankmeldung, Urlaub, Weiterbildung, Ansprechpersonen.
 - Facts:
-  - Gleitzeit, Kernzeit 9:00–15:00.
+  - Gleitzeit, Kernzeit 9:00–15:00 (Montag bis Donnerstag), Freitag 9:00–12:00.
   - Home-Office: **bis zu 3 Tage pro Woche**, in Abstimmung mit der Teamleitung.
   - Krankmeldung: **bis 9:00 Uhr** an die **Teamleitung** und an **hr@mcit-consulting.example**; ärztliche Bestätigung ab dem 3. Krankheitstag.
   - Urlaub: 25 Arbeitstage pro Jahr.
@@ -91,12 +91,15 @@ office in Vienna, about 120 employees, IT and management consulting for medium-s
 
 **#4 IT-Leitfaden** (Stand März 2024), styled as an export from an older wiki system
 - Running head on every page: `IT-Leitfaden – Export aus WikiPro 4.2 – 12.03.2024 08:14`. Page numbers are shown as `- 2 -`.
-- Sections: Über uns, Passwörter und Anmeldung, VPN und Fernzugriff, E-Mail und Kalender, IT-Support.
+- Sections: Über uns, Wozu dieser Leitfaden?, Passwörter und Anmeldung, VPN und Fernzugriff, Nachrichten und Kalender, Daten und Ablage, Support.
 - Facts:
-  - Passwörter: **mindestens 14 Zeichen**, Mehr-Faktor-Authentifizierung ist Pflicht.
-  - VPN: nur über den Firmen-Laptop.
+  - Passwörter: **mindestens 14 Zeichen**, Mehrfaktorauthentifizierung ist Pflicht.
+  - VPN: nur über den Firmenlaptop.
   - IT-Support during office hours (Mo–Fr 8:00–17:00) via **Ticketportal**. Outside office hours via the **Bereitschaftshotline +43 512 0000 99**.
-- Justified text with real syllable hyphenation. The words **Passwörter**, **Bereitschaftshotline** and **Ticketportal** must each be split across a line break at least once (forced in the source, see §5).
+- Compounds are written without hyphens on purpose ("Mehrfaktorauthentifizierung", "Firmenlaptop",
+  "Nachrichten" instead of "E-Mail"): a real compound hyphen at a line end would be indistinguishable from a
+  syllable break, and the format fix would wrongly join it.
+- Justified text with real syllable hyphenation. The words **Passwörter**, **Bereitschaftshotline** and **Ticketportal** must each be split across a line break at least once (preferred split points marked in the source, see §5; the prose is worded so that each lands at the end of a full line).
 
 **#5 Projekt-Wissensdatenbank.xlsx**: maintained by an employee who prefers Excel to Word
 - One sheet `Lessons Learned`. The header is in row 1: `Thema | Problem | Lösung | Ansprechperson | Stand`.
@@ -110,10 +113,19 @@ office in Vienna, about 120 employees, IT and management consulting for medium-s
 | Problem | Naive pipeline | With the fix |
 |---|---|---|
 | Boilerplate (#1, #2, #3) | Header and footer text appears in many chunks, dilutes embeddings, and fills the context with noise | Chunks contain only content |
-| Tables (#2, #3) | Simple extraction flattens tables. Table A's list items lose their row, and table B's values shift when cells are empty. "Deutschland" ends up next to a Schweiz value or next to nothing | Docling returns Markdown tables with intact rows and empty cells |
+| Tables (#2, #3) | Simple extraction flattens tables. The header row becomes one line `Kategorie Erstattungsfähig Nachweis`. In table A, "Nebenkosten" stands on its own line, each list item follows on a separate line, then `Beleg`; the CSS bullets are dumped as separate `•` lines further down the page. In table B, empty cells leave no trace (`Deutschland 40,00 €`, next line `Schweiz 45,00 €`), and nothing tells which column a value belongs to | Docling returns Markdown tables with intact rows and empty cells |
 | Old version (#3) | Travel questions retrieve 2023 values alongside, or instead of, 2025 values | Only current values are retrieved |
 | Different generator (#4) | Words are split ("Pass-" / "wörter"), and every line ends with a hard break. The chunk inspector shows broken text, and keyword-like matching suffers | The format fix rejoins lines and words |
 | Excel structure (#5) | Rows are serialised in a way that loses column names and the group context. The key row has no "Datenmigration" | One chunk per row, as `Thema: … / Problem: … / Lösung: …`, with the category forward-filled |
+
+**Docling fixes more than tables.** Docling also drops page furniture (running header, footer,
+page numbers, the WikiPro running head of #4) and rejoins syllable hyphenation and hard line breaks.
+So switching the parser to `docling` also removes the boilerplate and most of the format problem.
+Sub-project 3 must design the switches with that in mind: show each fix in isolation on the
+`simple` parser first (naive → cleaning, naive → format fix, …) and present `docling` as "a better
+parser fixes several problems at once". Docling artefacts sub-project 3 must expect: `&` is escaped
+as `&amp;` in the Markdown, and table cells that contained a CSS bullet list end with stray bullet
+glyphs (`… Visagebühren · · · ·`).
 
 How strongly each problem moves the metrics is measured in sub-project 3. The corpus guarantees
 that each problem **occurs** (verification, §6), not by how much it changes a metric.
@@ -138,7 +150,7 @@ Entry format:
   expected_keywords: ["40"]                          # all must appear in a correct answer
   answer_marker: "Deutschland"                       # snippet that identifies the answer chunk
   problem: tables, old-version
-  naive_behaviour: "Mixes 35 € (2023) and 40 €, or table values shifted"   # instructor only
+  naive_behaviour: "Mixes 35 € (2023) and 40 €; flattened table hides the columns"   # instructor only
   fixed_behaviour: "40 €"                                                  # instructor only
 ```
 
@@ -170,7 +182,7 @@ corpus/
     01-mitarbeiterhandbuch.md
     02-reisekosten.md.j2              Jinja2 template for #2 and #3
     02-reisekosten.versions.yaml      values for 2025 and 2023
-    04-it-leitfaden.md                plain headings and paragraphs; ~ marks forced hyphenation points
+    04-it-leitfaden.md                plain headings and paragraphs; ~ marks preferred hyphenation points
     05-wissensdatenbank.yaml          rows of the Excel sheet
   style/
     mcit.css                          header, footer, page numbers, tables (WeasyPrint)
@@ -178,6 +190,11 @@ corpus/
   build/
     Dockerfile                        Python + WeasyPrint + reportlab + pyphen + openpyxl + Jinja2 + markdown
     build.py                          renders all 5 files into corpus/out/
+    render_weasy.py                   Markdown → HTML → PDF with WeasyPrint (#1–#3)
+    render_legacy.py                  reportlab renderer for #4 (running head, "- n -" page numbers, producer)
+    legacy_layout.py                  greedy justified line breaking with pyphen and "~" split points (#4)
+    render_workbook.py                openpyxl writer for #5
+    extract-simple.mjs                runs inside the n8n container: n8n's pdfjs + the node's line joining
     verify.py                         the checks in §6
     format_fix.py                     reference format fix (Python twin of the n8n Code node)
     tests/                            pytest for build helpers and format_fix
@@ -188,8 +205,13 @@ corpus/
   footer (CSS paged media). CSS hyphenation is **off** (`hyphens: none`), so these PDFs contain no
   hyphenation artefacts.
 - **#4:** rendered with **reportlab** as a different producer: justified lines, hyphenation through
-  pyphen, one text line per drawn line, and its own running head and page-number style. Forced
-  hyphenation points in the source (`Pass~wörter`) make the line break land inside the key words.
+  pyphen, one text line per drawn line, and its own running head and page-number style. A `~` in the
+  source (`Pass~wörter`) marks a preferred split point. It is honoured only where it lands naturally:
+  the whole word does not fit on the current line, `Pass-` does, and that line is at least 75 % full
+  (so it is justified like any other hyphenated line). Otherwise the `~` is ignored and the word is laid
+  out normally. The prose is worded so that each key word lands at a line end; `verify.py` checks it.
+  (Earlier, a `~` always ended the line, which produced short ragged lines that looked staged and that
+  Docling read as paragraph ends, `Pass-\n\nwörter`, which the format fix cannot repair.)
   The PDF metadata `Producer` is set to `WikiPro 4.2 PDF Export`.
 - **#5:** generated with **openpyxl**. Lösung cells use wrap text and contain line breaks. Column
   widths are realistic, and only the first row of each group has a `Thema` value.
@@ -197,11 +219,13 @@ corpus/
   changes produces no meaningful diff.
 
 `corpus/build.sh` steps:
-1. Build the corpus image (tagged `rag-lab-corpus`).
-2. Render into `corpus/out/` (the container runs as the invoking user).
-3. Run `verify.py` against `corpus/out/` (§6). The verification needs the running stack (n8n and
-   docling). If the stack is not up, `build.sh` stops with a clear message that says how to start it.
-4. Only if verification passes: copy the 5 files into `lab/docs/`.
+1. Check that `.env` exists and the stack is up (n8n running, docling healthy). If not, stop at once
+   with a clear message that says how to start it.
+2. Build the corpus image (tagged `rag-lab-corpus`).
+3. Render into `corpus/out/` (the container runs as the invoking user).
+4. Extract every PDF with both paths (below) into `corpus/out/extract/`, then run `verify.py` (§6).
+5. Only if verification passes: copy the 5 files into a temp dir inside `lab/`, then `mv` each into
+   `lab/docs/`, so a failed copy never leaves a half-updated set.
 
 ## 6. Verification (`verify.py`)
 
@@ -220,6 +244,8 @@ Two extraction paths are used, matching what the lab pipeline will do:
 | #2 | Simple: the line containing "Nebenkosten" contains none of the list items (the list is separated from its row), and after whitespace normalisation the text reads `Deutschland 40,00 € Schweiz`, i.e. nothing marks the empty cell. Docling: a Markdown table row contains "Nebenkosten" together with "Parkgebühren" and "WLAN", and the "Deutschland" row has exactly one empty cell after "40,00 €". |
 | #3 | Contains `35,00 €` in the Deutschland row and `120 €`; does not contain `WLAN`; contains no word like "veraltet" or "ersetzt". |
 | #4 | The simple extraction contains `Pass-` followed by a line break and `wörter`, and the same for `Bereitschafts-`/`hotline` and `Ticket-`/`portal` (any split position). After `format_fix.py`, the whole words `Passwörter`, `Bereitschaftshotline` and `Ticketportal` are present. `Producer` is `WikiPro 4.2 PDF Export`. |
+| #4 | Docling: the Markdown contains no split of the three words across a paragraph break (`Pass-` + blank line + `wörter`, any split position), and `format_fix.py` applied to it contains all three words. |
+| All | Every extraction file exists and is valid JSON, every Docling response has `status: success`, and the workbook exists. Otherwise each broken input is reported as a FAIL naming the file, and no other check runs. |
 | #1–#3 | The simple extraction has no hyphen-plus-line-break artefacts (lowercase letter, `-`, line break, lowercase letter; breaks after real compound hyphens like "E-\nMail" don't count). |
 | #5 | Exactly one sheet named `Lessons Learned`; the header matches; the `Thema` column is empty in all rows except the first of each group; at least 3 `Lösung` cells contain a line break; the key row has an empty `Thema`. |
 | All PDFs | The "Über uns" paragraph appears verbatim in each (compared with all whitespace removed; for #4 after the format fix). |
@@ -251,6 +277,11 @@ has its own unit tests.
   evaluation workflow with four metrics (hit rate@k, answer correctness via keywords, faithfulness via
   an LLM judge, context noise as the boilerplate share), the four fix switches, and the filename
   filter for #3.
+- Sub-project 3: Docling also drops page furniture (header, footer, page numbers, running heads) and
+  rejoins hyphenation, so the `docling` parser switch also fixes the boilerplate and most of the
+  format problem. Design the switches with that in mind: compare naive → each fix in isolation on the
+  `simple` parser, and present `docling` as "a better parser fixes several problems at once". Expect
+  Docling artefacts: `&amp;` escaping and trailing ` · · ·` bullet glyphs in table cells (§3.2).
 
 ## 8. Out of scope
 
