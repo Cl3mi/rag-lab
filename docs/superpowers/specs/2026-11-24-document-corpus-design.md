@@ -220,10 +220,15 @@ Two extraction paths are used, matching what the lab pipeline will do:
 | #2 | Simple: the line containing "Nebenkosten" contains none of the list items (the list is separated from its row), and after whitespace normalisation the text reads `Deutschland 40,00 € Schweiz`, i.e. nothing marks the empty cell. Docling: a Markdown table row contains "Nebenkosten" together with "Parkgebühren" and "WLAN", and the "Deutschland" row has exactly one empty cell after "40,00 €". |
 | #3 | Contains `35,00 €` in the Deutschland row and `120 €`; does not contain `WLAN`; contains no word like "veraltet" or "ersetzt". |
 | #4 | The simple extraction contains `Pass-` followed by a line break and `wörter`, and the same for `Bereitschafts-`/`hotline` and `Ticket-`/`portal` (any split position). After `format_fix.py`, the whole words `Passwörter`, `Bereitschaftshotline` and `Ticketportal` are present. `Producer` is `WikiPro 4.2 PDF Export`. |
-| #1–#3 | The simple extraction has no hyphen-plus-line-break artefacts. |
+| #1–#3 | The simple extraction has no hyphen-plus-line-break artefacts (lowercase letter, `-`, line break, lowercase letter; breaks after real compound hyphens like "E-\nMail" don't count). |
+
+Note on n8n's simple extraction (verified in n8n 2.48.8, `parseText` in n8n-nodes-base): text items on
+the same baseline are joined **without** a separator, and a change of baseline starts a new line. So a
+table row like `Deutschland | 40,00 € | (empty)` comes out as `Deutschland40,00 €`. The checks compare
+with whitespace removed where that matters.
 | #5 | Exactly one sheet named `Lessons Learned`; the header matches; the `Thema` column is empty in all rows except the first of each group; at least 3 `Lösung` cells contain a line break; the key row has an empty `Thema`. |
-| All PDFs | The "Über uns" paragraph appears verbatim in each. |
-| Golden set | For each question with a source: every expected keyword and the answer marker occur in that file's docling extraction (for #5: in the cell text). For q09: "Weiterbildungsbudget" occurs in no file, and #1's Weiterbildung section contains no € amount. |
+| All PDFs | The "Über uns" paragraph appears verbatim in each (compared with all whitespace removed; for #4 after the format fix). |
+| Golden set | For each question with a source: every expected keyword and the answer marker occur in that file's "fixed" extraction: Docling for #1–#3, the format-fixed simple extraction for #4, the cell text for #5. For q09: "Weiterbildungsbudget" occurs in no file, and #1's Weiterbildung section contains no € amount. |
 
 The simple-extraction checks for #2 encode how we expect n8n's PDF library to behave. If one fails
 on the first build, the layout or the check is adjusted deliberately (and this spec updated); the
