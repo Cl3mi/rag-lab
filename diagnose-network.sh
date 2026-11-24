@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# Network diagnostics for test day. Run on the tower, then open http://<tower>/lab-check on a room PC.
+set -uo pipefail
+source "$(dirname "$0")/scripts/lib.sh"
+cd "$LAB_ROOT"
+require_env
+LAB_HOST="$(lab_env LAB_HOST)"
+UNI_API_BASE="$(lab_env UNI_API_BASE)"
+
+section "Network interfaces"
+mapfile -t candidates < <(candidate_ips)
+if [[ ${#candidates[@]} -eq 0 ]]; then
+  fail "no usable IPv4 address" "Connect LAN cable or WiFi."
+else
+  for entry in "${candidates[@]}"; do pass "interface ${entry% *} has ${entry#* }"; done
+fi
+host_found=0
+for entry in "${candidates[@]}"; do [[ "${entry#* }" == "$LAB_HOST" ]] && host_found=1; done
+if [[ $host_found -eq 1 ]]; then
+  pass "LAB_HOST ($LAB_HOST) belongs to this machine"
+else
+  fail "LAB_HOST ($LAB_HOST) is not an address of this machine" "Run ./show-access.sh --ip <address> --apply"
+fi
+
+section "Internet route"
+route="$(ip route get 1.1.1.1 2>/dev/null | head -n1)"
+if [[ -n "$route" ]]; then
+  pass "default route: $(awk '{for (i=1;i<=NF;i++) if ($i=="dev") print $(i+1)}' <<< "$route")"
+else
+  fail "no route to the internet" "The uni API will not work."
+fi
+
+section "Local firewall"
+if command -v ufw >/dev/null && sudo -n ufw status 2>/dev/null | grep -q "Status: active"; then
+  if sudo -n ufw status | grep -qE '^80(/tcp)?\s+ALLOW'; then
+    pass "ufw active and allows port 80" "Docker-published ports are not affected by ufw anyway."
+  else
+    warn "ufw active, no rule for port 80" "Docker-published ports bypass ufw, so this is probably fine. The real test: open /lab-check from a room PC. If blocked: sudo ufw allow 80/tcp"
+  fi
+elif command -v ufw >/dev/null && ! sudo -n true 2>/dev/null; then
+  warn "could not read ufw status (needs sudo)" "Run: sudo ./diagnose-network.sh"
+else
+  pass "ufw not active"
+fi
+# Docker publishes port 80 through its own iptables rules (bypassing ufw INPUT rules); the room-PC /lab-check test is the real check.
+
+section "Port 80 (Caddy)"
+if ss -ltn 2>/dev/null | awk '{print $4}' | grep -qE '(^|:)80$'; then
+  pass "something listens on port 80"
+else
+  fail "nothing listens on port 80" "Is the stack running? ./setup.sh"
+fi
+code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://$LAB_HOST/lab-check/" 2>/dev/null)"
+[[ "$code" == "200" ]] && pass "http://$LAB_HOST/lab-check reachable from this machine" \
+  || fail "http://$LAB_HOST/lab-check returned '$code'" "Check: ./check.sh"
+code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://$LAB_HOST/healthz/readiness" 2>/dev/null)"
+[[ "$code" == "200" ]] && pass "n8n ready behind Caddy" || fail "n8n behind Caddy returned '$code'"
+
+section "mDNS (optional convenience)"
+if systemctl is-active --quiet avahi-daemon 2>/dev/null; then
+  if systemctl is-active --quiet rag-lab-mdns 2>/dev/null; then
+    pass "rag-lab.local is announced" "May still be blocked on campus networks - the IP always works."
+  else
+    warn "avahi running, rag-lab.local not announced" "./show-access.sh --mdns"
+  fi
+else
+  warn "avahi-daemon not running" "Students must use the IP address (fine)."
+fi
+
+section "University API"
+if [[ -z "$UNI_API_BASE" ]]; then
+  warn "UNI_API_BASE not set" "Expected in dev mode only."
+else
+  host="$(sed -E 's#^https?://([^/:]+).*#\1#' <<< "$UNI_API_BASE")"
+  if getent hosts "$host" >/dev/null; then pass "DNS resolves $host"; else fail "DNS cannot resolve $host"; fi
+  timing="$(curl -s -o /dev/null -w '%{http_code} %{time_appconnect} %{time_total}' --max-time 15 "$UNI_API_BASE/models" \
+    -H "Authorization: Bearer $(lab_env UNI_API_KEY)" 2>/dev/null)"
+  read -r status tls total <<< "$timing"
+  if [[ "$status" == "200" ]]; then
+    pass "uni API answers (TLS ${tls}s, total ${total}s)"
+  elif [[ "$status" == "401" || "$status" == "403" ]]; then
+    fail "uni API rejects the key (HTTP $status)" "Check UNI_API_KEY in .env"
+  else
+    fail "uni API not reachable (HTTP ${status:-none})" "Proxy/firewall on campus? Try: curl -v $UNI_API_BASE/models"
+  fi
+fi
+
+report_summary
+net_ok=$?
+
+section "Containers, GPUs, models and accounts"
+./check.sh
+stack_ok=$?
+
+section "Next step"
+info "On a room PC (and a phone in the student WiFi) open:  http://$LAB_HOST/lab-check"
+info "Everything green there = the network is ready for the lecture."
+[[ $net_ok -eq 0 && $stack_ok -eq 0 ]]
