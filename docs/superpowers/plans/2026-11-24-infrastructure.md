@@ -28,6 +28,9 @@ These were tested against a live container. The code below relies on them:
 - Members see only their own credentials and workflows. The owner sees all.
 - **Accepting an invitation sets `n8n-auth` for the invitee** (verified). `accept_invitation` therefore uses a separate cookie jar, so the owner session survives.
 - `GET /rest/users` is paginated: the default is 10 items (`{count, items}`). The client passes `take=100` (verified with 11 users).
+- **Login rate limit:** 5 logins per minute **per email** (and 1000 per 5 minutes per IP). The 6th returns 429; a wrong password returns 401. The provisioner logs each account in at most once per run and retries a 429 after `Retry-After`.
+- `PATCH /rest/credentials/:id` `{name, type, data}` updates in place and keeps the id. `?includeData=true` redacts secrets.
+- Archived workflows are hidden from `GET /rest/workflows`; list them with `?filter={"isArchived":true}`.
 - **Not yet verified:** `DELETE /rest/users/:id` (only used to recover from a lost state file). Task 18 Step 7 exercises it.
 - `GET /rest/users` returns `data` either as a list or as `{items: [...]}`, so handle both.
 - Password policy: 8–64 characters, at least one digit and one uppercase letter.
@@ -3085,7 +3088,7 @@ docker compose -f docker-compose.yml -f compose.cpu.yml -f compose.dev.yml exec 
 try: print(urllib.request.urlopen(r).status)
 except urllib.error.HTTPError as e: print(e.code)"
 ```
-Expected: a status that `LiteLLMClient.key_is_valid` maps to False (400/401/404). If it's a different code, adjust `key_is_valid` and its test. Then run `./revoke-keys.sh` (answer y) followed by `./setup.sh --dev`. Expected: revocation succeeds, and setup logs `new LiteLLM key, resetting account content` for every account.
+Expected: a status that `LiteLLMClient.key_is_valid` maps to False (400/401/404). If it's a different code, adjust `key_is_valid` and its test. Then run `./revoke-keys.sh` (answer y) followed by `./setup.sh --dev`. Expected: revocation succeeds. Setup issues new keys and updates each "Lab AI" credential in place, and **nothing is deleted**: a workflow you created in student01 before this step still exists. Finally, log in as student01 and run **00 Connection test** again. The embedding node must be green, which proves the PATCHed key really arrived (n8n redacts the key, so this is the only way to see it).
 
 - [ ] **Step 8: Run all unit tests once more**
 
