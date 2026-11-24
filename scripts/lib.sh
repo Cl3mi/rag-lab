@@ -63,8 +63,8 @@ compose() {
 require_env() { [[ -f "$LAB_ROOT/.env" ]] || die "No .env - run ./setup.sh first"; }
 
 # Run the provisioner CLI: lab <command> [args]
-# Runs as the calling user so files in state/ stay readable; HOME=/tmp because that uid has no home in the image.
-lab() { compose run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp provisioner python -m lab "$@"; }
+# Runs as the owner of state/ (not the caller: under sudo that would be root);  HOME=/tmp because that uid has no home in the image.
+lab() { compose run --rm --user "$(stat -c %u:%g "$LAB_ROOT/state")" -e HOME=/tmp provisioner python -m lab "$@"; }
 
 # wait_for <name> <cmd...>: retry until cmd succeeds (WAIT_TRIES x WAIT_SLEEP s, default 90 x 2s), else die.
 wait_for() {
@@ -74,6 +74,11 @@ wait_for() {
     sleep "${WAIT_SLEEP:-2}"
   done
   die "$name did not become ready - check: docker compose logs $name"
+}
+
+# True when the compose service's container reports healthy.
+docling_healthy() {
+  [[ "$(docker inspect -f '{{.State.Health.Status}}' "$(compose ps -q docling)" 2>/dev/null)" == "healthy" ]]
 }
 
 # "<interface> <ipv4>" pairs that students could reach, skipping loopback and Docker bridges.

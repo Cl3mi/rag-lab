@@ -46,7 +46,7 @@ def run_checks(settings: Settings, store: AccountStore, n8n_factory: Callable, l
         results.append(_check(f"embedding {model}", lambda m=model: f"dim={len(litellm.embed(master, m, CHECK_TEXT))}"))
         results.append(_check(f"embedding {model} (base64, as n8n requests it)",
                               lambda m=model: _embedding_base64(litellm, master, m)))
-    results.append(_check("chat via uni API", lambda: _chat(settings, litellm, master)))
+    results.extend(_chat_results(settings, litellm, master))
     for acc in store.accounts():
         results.append(_check(f"account {acc.name}", lambda a=acc: _account(settings, n8n_factory, litellm, a)))
     return results
@@ -71,11 +71,19 @@ def _embedding_base64(litellm, api_key: str, model: str) -> str:
     return f"{size} bytes"
 
 
-def _chat(settings: Settings, litellm, api_key: str) -> str:
-    models = litellm.chat_models(settings.embed_models)
-    _expect(bool(models), "no chat model configured in litellm/config.yaml")
-    answer = litellm.chat(api_key, models[0], "Antworte nur mit: ok")
-    return f"{models[0]} answered {answer[:30]!r}"
+def _chat_results(settings: Settings, litellm, api_key: str) -> list[Result]:
+    try:
+        models = litellm.chat_models(settings.embed_models)
+    except Exception as exc:
+        return [Result("chat via uni API", False, str(exc))]
+    if not models:
+        return [Result("chat via uni API", False, "no chat model configured in litellm/config.yaml")]
+    return [_check(f"chat {model} via uni API", lambda m=model: _chat(litellm, api_key, m)) for model in models]
+
+
+def _chat(litellm, api_key: str, model: str) -> str:
+    answer = litellm.chat(api_key, model, "Antworte nur mit: ok")
+    return f"answered {answer[:30]!r}"
 
 
 def _account(settings: Settings, n8n_factory, litellm, acc) -> str:

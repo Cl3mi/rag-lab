@@ -20,8 +20,4 @@ else
 fi
 
 echo "== host scripts =="
-if [ -d tests ]; then
-  python3 -m pytest -q tests
-else
-  echo "skipped (no tests/ directory yet)"
-fi
+python3 -m pytest -q tests

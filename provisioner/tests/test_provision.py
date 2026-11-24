@@ -12,7 +12,8 @@ from tests.fakes import FakeLiteLLM, FakeN8nServer, FakeQdrant
 TEMPLATE = json.dumps({
     "name": "00 Connection test",
     "nodes": [{"credentials": {"openAiApi": {"id": "__LAB_AI_CRED_ID__"}, "qdrantApi": {"id": "__VECTOR_DB_CRED_ID__"}},
-               "parameters": {"c": "__COLLECTION__", "a": "__ACCOUNT__"}}],
+               "parameters": {"c": "__COLLECTION__", "a": "__ACCOUNT__", "l": "__LITELLM_URL__",
+                              "q": "__QDRANT_URL__", "e": "__EMBED_MODEL__"}}],
     "connections": {}, "settings": {},
 })
 
@@ -49,7 +50,8 @@ def test_setup_provisions_owner_users_keys_credentials_and_workflows(env):
     assert creds[CRED_VECTOR_DB]["data"] == {"qdrantUrl": "http://qdrant:6333", "apiKey": "qk"}
     assert litellm.keys[acc.litellm_key] == "student03"
     (wf,) = server.workflows[acc.email].values()
-    assert wf["nodes"][0]["parameters"] == {"c": "student03", "a": "student03"}
+    assert wf["nodes"][0]["parameters"] == {"c": "student03", "a": "student03", "l": "http://litellm:4000",
+                                            "q": "http://qdrant:6333", "e": "embed-bge-m3"}
     lab_ai_id = next(i for i, c in server.credentials[acc.email].items() if c["name"] == CRED_LAB_AI)
     assert wf["nodes"][0]["credentials"]["openAiApi"]["id"] == lab_ai_id
 

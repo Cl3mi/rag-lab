@@ -91,7 +91,32 @@ def test_no_chat_model_configured_fails(ctx):
     n8n, litellm, qdrant, http_get = good_services()
     litellm.chat_models = ok([])
     results = run_checks(settings, store, n8n, litellm, qdrant, http_get)
-    assert not next(r for r in results if r.name == "chat via uni API").ok
+    assert not next(r for r in results if r.name.startswith("chat ")).ok
+
+
+def test_every_chat_model_gets_its_own_result(ctx):
+    settings, store = ctx
+    n8n, litellm, qdrant, http_get = good_services()
+    litellm.chat_models = ok(["gpt-x", "gpt-y"])
+    answered = []
+    litellm.chat = lambda key, model, prompt: answered.append(model) or "ok"
+    results = run_checks(settings, store, n8n, litellm, qdrant, http_get)
+    names = [r.name for r in results]
+    assert "chat gpt-x via uni API" in names and "chat gpt-y via uni API" in names
+    assert answered[:2] == ["gpt-x", "gpt-y"]
+
+
+def test_one_failing_chat_model_does_not_hide_the_others(ctx):
+    settings, store = ctx
+    n8n, litellm, qdrant, http_get = good_services()
+    litellm.chat_models = ok(["gpt-x", "gpt-y"])
+    def chat(key, model, prompt):
+        if model == "gpt-x":
+            raise RuntimeError("down")
+        return "ok"
+    litellm.chat = chat
+    by_name = {r.name: r for r in run_checks(settings, store, n8n, litellm, qdrant, http_get)}
+    assert not by_name["chat gpt-x via uni API"].ok and by_name["chat gpt-y via uni API"].ok
 
 
 def test_run_load_reports_each_account_and_summary(ctx):

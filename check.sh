@@ -21,8 +21,9 @@ if [[ "$MODE" == "gpu" ]]; then
     [[ -n "$gpu" ]] && pass "$svc sees $gpu" || fail "$svc sees no GPU" "Check NVIDIA Container Toolkit and device_ids in docker-compose.yml"
   done
   # Docling only uses the GPU if its PyTorch build supports the card (RTX 2080 = compute capability 7.5).
-  if compose exec -T docling python -c "import torch,sys; sys.exit(0 if torch.cuda.is_available() else 1)" >/dev/null 2>&1; then
-    pass "docling: PyTorch can use CUDA"
+  # Run a real kernel: is_available() can be true for a card whose architecture the build cannot execute.
+  if cuda_out="$(compose exec -T docling python -c "import torch; torch.zeros(1, device='cuda').add_(1); print(torch.cuda.get_device_name(0), torch.cuda.get_arch_list())" 2>/dev/null)"; then
+    pass "docling: PyTorch runs CUDA kernels" "$(tail -n1 <<< "$cuda_out")"
   else
     warn "docling: PyTorch cannot use CUDA" "Docling runs on CPU (slower). Set DOCLING_IMAGE to the -cu130 or -cpu image in .env if needed."
   fi

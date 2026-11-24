@@ -44,7 +44,7 @@ if grep -q "Status: active" <<< "$ufw_out"; then
     warn "ufw active, no rule for port 80" "Docker-published ports bypass ufw, so this is probably fine. The real test: open /lab-check from a room PC. If blocked: sudo ufw allow 80/tcp"
   fi
 elif command -v ufw >/dev/null && ! sudo -n true 2>/dev/null; then
-  warn "could not read ufw status (needs sudo)" "Run: sudo ./diagnose-network.sh"
+  warn "could not read ufw status (needs sudo)" "Check manually: sudo ufw status"
 else
   pass "ufw not active"
 fi
@@ -80,8 +80,9 @@ if [[ -z "$UNI_API_BASE" ]]; then
 else
   host="$(sed -E 's#^https?://([^/:]+).*#\1#' <<< "$UNI_API_BASE")"
   if getent hosts "$host" >/dev/null; then pass "DNS resolves $host"; else fail "DNS cannot resolve $host"; fi
-  timing="$(curl -s -o /dev/null -w '%{http_code} %{time_appconnect} %{time_total}' --max-time 15 "$UNI_API_BASE/models" \
-    -H "Authorization: Bearer $(lab_env UNI_API_KEY)" 2>/dev/null)"
+  # The key goes in on stdin so it never shows up in the process list.
+  timing="$(printf 'header = "Authorization: Bearer %s"\n' "$(lab_env UNI_API_KEY)" \
+    | curl --config - -s -o /dev/null -w '%{http_code} %{time_appconnect} %{time_total}' --max-time 15 "$UNI_API_BASE/models" 2>/dev/null)"
   read -r status tls total <<< "$timing"
   if [[ "$status" == "200" ]]; then
     pass "uni API answers (TLS ${tls}s, total ${total}s)"

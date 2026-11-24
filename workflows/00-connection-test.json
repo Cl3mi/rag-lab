@@ -17,12 +17,12 @@
       "position": [260, -160],
       "parameters": {
         "method": "POST",
-        "url": "http://litellm:4000/v1/embeddings",
+        "url": "__LITELLM_URL__/v1/embeddings",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "openAiApi",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "{\"model\": \"embed-bge-m3\", \"input\": \"Verbindungstest\"}",
+        "jsonBody": "{\"model\": \"__EMBED_MODEL__\", \"input\": \"Verbindungstest\"}",
         "options": {}
       },
       "credentials": { "openAiApi": { "id": "__LAB_AI_CRED_ID__", "name": "Lab AI" } }
@@ -34,7 +34,7 @@
       "typeVersion": 4.2,
       "position": [260, 0],
       "parameters": {
-        "url": "http://litellm:4000/v1/models",
+        "url": "__LITELLM_URL__/v1/models",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "openAiApi",
         "options": {}
@@ -48,7 +48,7 @@
       "typeVersion": 4.2,
       "position": [260, 160],
       "parameters": {
-        "url": "http://qdrant:6333/collections",
+        "url": "__QDRANT_URL__/collections",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "qdrantApi",
         "options": {}

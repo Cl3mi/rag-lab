@@ -118,3 +118,12 @@ def test_wait_for_times_out(tmp_path):
     assert result.returncode == 1
     assert "svc did not become ready - check: docker compose logs svc" in result.stderr
     assert "reached" not in result.stdout
+
+
+def test_lab_runs_provisioner_as_owner_of_state_dir(tmp_path):
+    state = tmp_path / "state"
+    state.mkdir()
+    st = state.stat()
+    # Stub docker: print its arguments (compose() ends up calling docker).
+    result = bash('lab check', tmp_path, stubs={"docker": 'echo "$@"'}, env_file="LAB_MODE=dev\n")
+    assert f"--user {st.st_uid}:{st.st_gid}" in result.stdout

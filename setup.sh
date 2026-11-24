@@ -11,12 +11,13 @@ command -v docker >/dev/null || die "Docker is not installed."
 docker compose version >/dev/null 2>&1 || die "Docker Compose v2 is missing (docker compose ...)."
 
 if [[ ! -f .env ]]; then
-  if docker volume inspect rag-lab_postgres-data >/dev/null 2>&1; then
-    die "Docker volumes from an earlier install exist, but .env is new. Restore the old .env, or wipe everything with: docker compose down -v"
-  fi
   cp .env.example .env
-  chmod 600 .env
   echo "Created .env from .env.example."
+fi
+chmod 600 .env
+# Old volumes plus a fresh (or hand-copied) .env would mean a new encryption key that cannot read the old data.
+if [[ -z "$(lab_env N8N_ENCRYPTION_KEY)" ]] && docker volume inspect rag-lab_postgres-data >/dev/null 2>&1; then
+  die "Docker volumes from an earlier install exist, but .env is new. Restore the old .env, or wipe everything with: docker compose down -v"
 fi
 case "${1:-}" in
   --dev) set_env_value LAB_MODE dev ;;
@@ -37,6 +38,9 @@ if [[ -z "$(lab_env LAB_HOST)" ]]; then
   first_ip="$(candidate_ips | awk 'NR==1 { print $2 }')"
   set_env_value LAB_HOST "${first_ip:-localhost}"
   echo "LAB_HOST set to ${first_ip:-localhost} (change later with ./show-access.sh --apply)."
+  if [[ "$(candidate_ips | wc -l)" -gt 1 ]]; then
+    echo "Several network addresses - make sure LAB_HOST is the one on the student network (use --ip <address> --apply)"
+  fi
 fi
 
 if [[ "$MODE" == "gpu" ]]; then
@@ -61,6 +65,8 @@ section "Waiting for services"
 wait_for ollama compose exec -T ollama ollama list
 wait_for n8n compose exec -T n8n node -e "fetch('http://localhost:5678/healthz/readiness').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 wait_for litellm compose exec -T litellm python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness')"
+# The GPU image is large; docling reports healthy only after it started up.
+WAIT_TRIES=300 wait_for docling docling_healthy
 
 section "Downloading embedding models"
 IFS=',' read -ra models <<< "$(lab_env LAB_OLLAMA_MODELS)"

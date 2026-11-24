@@ -145,6 +145,9 @@ class Provisioner:
             "__VECTOR_DB_CRED_ID__": creds[CRED_VECTOR_DB],
             "__COLLECTION__": acc.collection,
             "__ACCOUNT__": acc.name,
+            "__LITELLM_URL__": self.settings.litellm_url,
+            "__QDRANT_URL__": self.settings.qdrant_url,
+            "__EMBED_MODEL__": self.settings.embed_models[0],
         }
         existing = {wf["name"] for wf in session.list_workflows()}
         for _, template in self.templates:

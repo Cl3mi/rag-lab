@@ -31,6 +31,10 @@ for entry in "${candidates[@]}"; do
   info "$entry$marker"
 done
 
+if [[ -z "$chosen" && ${#candidates[@]} -gt 1 ]]; then
+  warn "Several network addresses - make sure LAB_HOST is the one on the student network (use --ip <address> --apply)"
+fi
+
 # A hostname LAB_HOST is kept as it is unless --ip is given.
 if [[ -z "$chosen" && -n "$current" && ! "$current" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   chosen="$current"
