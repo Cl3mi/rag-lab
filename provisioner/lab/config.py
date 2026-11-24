@@ -30,6 +30,8 @@ class Settings:
     email_domain: str
     state_dir: str
     workflows_dir: str
+    chat_model: str
+    golden_set: str
     embed_models: tuple[str, ...]
     ollama_models: tuple[str, ...]
 
@@ -76,6 +78,8 @@ class Settings:
             email_domain=email_domain,
             state_dir=optional("LAB_STATE_DIR", "/state"),
             workflows_dir=optional("LAB_WORKFLOWS_DIR", "/workflows"),
+            chat_model=optional("LAB_CHAT_MODEL", "uni-gpt"),
+            golden_set=optional("LAB_GOLDEN_SET", "/golden-set.yaml"),
             embed_models=_split(optional("LAB_EMBED_MODELS", "embed-bge-m3,embed-nomic")),
             ollama_models=_split(optional("LAB_OLLAMA_MODELS", "bge-m3,nomic-embed-text")),
         )

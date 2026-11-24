@@ -49,3 +49,9 @@ def test_owner_email_must_not_collide_with_account_email():
 
 def test_email_domain_is_lowercased():
     assert Settings.from_env({**BASE_ENV, "LAB_EMAIL_DOMAIN": "Lab.Example"}).email_domain == "lab.example"
+
+
+def test_chat_model_and_golden_set_defaults_and_override():
+    s = Settings.from_env(BASE_ENV)
+    assert s.chat_model == "uni-gpt" and s.golden_set == "/golden-set.yaml"
+    assert Settings.from_env({**BASE_ENV, "LAB_CHAT_MODEL": "uni-claude"}).chat_model == "uni-claude"

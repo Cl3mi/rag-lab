@@ -129,6 +129,7 @@ services:
     volumes:
       - ./state:/state
       - ./workflows:/workflows:ro
+      - ./corpus/golden-set.yaml:/golden-set.yaml:ro
 
 volumes:
   caddy-data:

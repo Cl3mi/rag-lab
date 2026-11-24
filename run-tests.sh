@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 
 echo "== provisioner =="
 docker build -q -t rag-lab-provisioner-test provisioner >/dev/null
-docker run --rm -v "$PWD/workflows:/workflows:ro" rag-lab-provisioner-test pytest -q
+docker run --rm -v "$PWD/workflows:/workflows:ro" -v "$PWD/corpus/golden-set.yaml:/golden-set.yaml:ro" rag-lab-provisioner-test pytest -q
 
 echo "== labcheck =="
 docker build -q -t labcheck-test labcheck >/dev/null
