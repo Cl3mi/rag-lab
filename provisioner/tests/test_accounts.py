@@ -1,0 +1,40 @@
+import json
+import random
+import re
+
+from lab.accounts import ACCOUNT_NAMES, AccountStore, generate_password
+
+
+def test_account_names_are_8_students_and_2_tutors():
+    assert ACCOUNT_NAMES[:8] == [f"student{i:02d}" for i in range(1, 9)]
+    assert ACCOUNT_NAMES[8:] == ["tutor01", "tutor02"]
+
+
+def test_generated_password_meets_n8n_policy():
+    rng = random.Random(1)
+    for _ in range(50):
+        pw = generate_password(rng)
+        assert 8 <= len(pw) <= 64
+        assert re.search(r"\d", pw) and re.search(r"[A-Z]", pw)
+
+
+def test_store_creates_accounts_once_and_persists(tmp_path):
+    path = tmp_path / "accounts.json"
+    store = AccountStore.load(path, "lab.local", random.Random(1))
+    first = store.get("student01")
+    assert first.email == "student01@lab.local"
+    assert first.collection == "student01"
+    first.litellm_key = "sk-abc"
+    store.save()
+
+    again = AccountStore.load(path, "lab.local", random.Random(99))
+    assert again.get("student01").password == first.password
+    assert again.get("student01").litellm_key == "sk-abc"
+    assert [a.name for a in again.accounts()] == ACCOUNT_NAMES
+    assert json.loads(path.read_text())["student01"]["password"] == first.password
+
+
+def test_display_name_splits_role_and_number():
+    store = AccountStore({}, "lab.local", random.Random(1))
+    assert store.get("tutor02").display_name == ("Tutor", "02")
+    assert store.get("student07").display_name == ("Student", "07")

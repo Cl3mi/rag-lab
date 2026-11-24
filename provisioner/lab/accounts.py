@@ -1,0 +1,67 @@
+"""The fixed list of lab accounts and their persisted credentials (state/accounts.json)."""
+import json
+import random
+import re
+import secrets
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+ACCOUNT_NAMES = [f"student{i:02d}" for i in range(1, 9)] + ["tutor01", "tutor02"]
+
+# Short, unambiguous words so passwords are easy to type from a printed card.
+_WORDS = ["Alpe", "Berg", "Gipfel", "Hang", "Joch", "Kamm", "Moos", "Rinne", "Sattel", "Tal", "Wald", "Zirbe"]
+
+
+def generate_password(rng: random.Random) -> str:
+    return f"{rng.choice(_WORDS)}-{rng.randint(1000, 9999)}-{rng.choice(_WORDS).lower()}"
+
+
+@dataclass
+class Account:
+    name: str
+    email: str
+    password: str
+    n8n_user_id: str | None = None
+    litellm_key: str | None = None
+
+    @property
+    def collection(self) -> str:
+        return self.name
+
+    @property
+    def display_name(self) -> tuple[str, str]:
+        role, number = re.fullmatch(r"([a-z]+)(\d+)", self.name).groups()
+        return role.capitalize(), number
+
+
+class AccountStore:
+    def __init__(self, data: dict, email_domain: str, rng: random.Random, path: Path | None = None):
+        self._path = path
+        self._accounts = {}
+        for name in ACCOUNT_NAMES:
+            stored = data.get(name)
+            if stored:
+                self._accounts[name] = Account(**stored)
+            else:
+                self._accounts[name] = Account(name, f"{name}@{email_domain}", generate_password(rng))
+
+    @classmethod
+    def load(cls, path: Path, email_domain: str, rng: random.Random | None = None) -> "AccountStore":
+        path = Path(path)
+        data = json.loads(path.read_text()) if path.exists() else {}
+        store = cls(data, email_domain, rng or secrets.SystemRandom(), path)
+        store.save()
+        return store
+
+    def get(self, name: str) -> Account:
+        return self._accounts[name]
+
+    def accounts(self) -> list[Account]:
+        return [self._accounts[name] for name in ACCOUNT_NAMES]
+
+    def save(self) -> None:
+        if self._path is None:
+            return
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        payload = {name: asdict(acc) for name, acc in self._accounts.items()}
+        self._path.write_text(json.dumps(payload, indent=2))
