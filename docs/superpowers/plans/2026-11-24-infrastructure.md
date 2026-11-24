@@ -31,7 +31,15 @@ These were tested against a live container. The code below relies on them:
 - **Login rate limit:** 5 logins per minute **per email** (and 1000 per 5 minutes per IP). The 6th returns 429; a wrong password returns 401. The provisioner logs each account in at most once per run and retries a 429 after `Retry-After`.
 - `PATCH /rest/credentials/:id` `{name, type, data}` updates in place and keeps the id. `?includeData=true` redacts secrets.
 - Archived workflows are hidden from `GET /rest/workflows`; list them with `?filter={"isArchived":true}`.
-- **Not yet verified:** `DELETE /rest/users/:id` (only used to recover from a lost state file). Task 18 Step 7 exercises it.
+- `DELETE /rest/users/:id` works (verified in Task 18 Step 7). Without a transfer target it also deletes the user's workflows and credentials.
+- **Invitation rate limit:** `POST /rest/invitations` allows **10 requests per 5 minutes per IP** (`/rest/invitations/accept`: 100 per minute per IP). A fresh setup uses all 10, so a second round of invites within 5 minutes gets 429 with `Retry-After` (seconds) plus `X-RateLimit-Limit/-Remaining/-Reset` headers. `invite()` waits it out (verified in Task 18).
+- Rate limits only apply when n8n runs in production mode (the Docker image does). They use express-rate-limit's in-memory store (read from the n8n 2.48.8 source; that a restart clears them is inferred, not tested).
+- Running a workflow over REST works: `POST /rest/workflows/:id/run` `{workflowData: <GET /rest/workflows/:id data>, triggerToStartFrom: {name: "<trigger node>"}}` → `{executionId}`. Then `GET /rest/executions/:id` returns `status` and `data`, where `data` is a "flatted" JSON string (strings inside containers are indexes into the top-level array).
+- LiteLLM v1.108.16 (verified in Task 18):
+  - `GET /key/info?key=<unknown>` → **404**, so `key_is_valid` returns False.
+  - `POST /key/generate` with a `key_alias` that already exists → **400** ("Unique key aliases across all keys are required"). After a lost state file, the old keys still hold the aliases, so `_ensure_key` first deletes them with `POST /key/delete {"key_aliases": [alias]}` (→ 200 `{"deleted_keys": [...]}`, or 404 when there is no such key).
+  - `POST /key/delete {"keys": [<unknown>]}` → 404.
+- Docling Serve v1.39.0 (CPU image): `GET /health` → 200 `{"status":"ok"}`, so the Compose healthcheck reports `healthy`.
 - `GET /rest/users` returns `data` either as a list or as `{items: [...]}`, so handle both.
 - Password policy: 8–64 characters, at least one digit and one uppercase letter.
 - The image tags in `.env.example` (Task 1) were checked with `docker manifest inspect`. The Docling GPU image exists only as `-cu128`/`-cu130` (no cu124/cu126).
