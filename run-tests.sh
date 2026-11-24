@@ -16,6 +16,10 @@ echo "== corpus =="
 docker build -q -t rag-lab-corpus corpus/build >/dev/null
 docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/corpus:/corpus" rag-lab-corpus pytest -q
 
+echo "== workflow code =="
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/workflows:/workflows" -w /workflows node:22.12.0-alpine \
+  node --test 'tests/*.test.mjs'
+
 echo "== shell syntax =="
 for f in ./*.sh scripts/*.sh corpus/*.sh; do bash -n "$f" && echo "ok $f"; done
 if command -v shellcheck >/dev/null; then
