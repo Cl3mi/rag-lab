@@ -1,5 +1,6 @@
 """CLI: python -m lab <setup|reset|check|access|handouts|revoke-keys>."""
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -12,7 +13,7 @@ from .config import Settings
 from .handouts import render_handouts
 from .litellm import LiteLLMClient
 from .n8n import N8nClient
-from .provision import Provisioner
+from .provision import ProvisionError, Provisioner
 from .qdrant import QdrantClient
 from .templates import load_templates
 
@@ -48,6 +49,18 @@ def main(argv: list[str] | None = None) -> int:
             write_png(args.url, Path(args.png))
         return 0
 
+    if args.command == "reset":  # validate before touching settings or services
+        if args.all and args.names:
+            print("Use either --all or account names, not both.", file=sys.stderr)
+            return 2
+        if not args.all and not args.names:
+            print("Name the accounts to reset (e.g. student03) or pass --all.", file=sys.stderr)
+            return 2
+        unknown = [name for name in args.names if name not in ACCOUNT_NAMES]
+        if unknown:
+            print(f"Unknown account(s): {', '.join(unknown)}. Known: {', '.join(ACCOUNT_NAMES)}", file=sys.stderr)
+            return 2
+
     settings = Settings.from_env()
     store = AccountStore.load(Path(settings.state_dir) / "accounts.json", settings.email_domain)
     n8n_factory = lambda: N8nClient(settings.n8n_url)
@@ -56,7 +69,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "handouts":
         path = Path(settings.state_dir) / "handouts.html"
-        path.write_text(render_handouts(settings.public_url, store.accounts()))
+        path.write_text(render_handouts(settings.public_url, store.accounts()), encoding="utf-8")
+        os.chmod(path, 0o600)
         print(f"Wrote {path} - open it in a browser and print.")
         return 0
 
@@ -70,12 +84,13 @@ def main(argv: list[str] | None = None) -> int:
     provisioner = Provisioner(settings, store, n8n_factory, litellm, qdrant,
                               load_templates(Path(settings.workflows_dir)))
     if args.command == "setup":
-        provisioner.setup()
+        try:
+            provisioner.setup()
+        except ProvisionError as exc:
+            print(exc, file=sys.stderr)
+            return 1
     elif args.command == "reset":
         names = ACCOUNT_NAMES if args.all else args.names
-        if not names:
-            print("Name the accounts to reset (e.g. student03) or pass --all.", file=sys.stderr)
-            return 2
         provisioner.reset(names)
     elif args.command == "revoke-keys":
         provisioner.revoke_keys()

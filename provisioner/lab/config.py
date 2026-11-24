@@ -4,6 +4,8 @@ import re
 from dataclasses import dataclass
 from typing import Mapping
 
+from .accounts import ACCOUNT_NAMES
+
 
 class ConfigError(RuntimeError):
     pass
@@ -55,9 +57,14 @@ class Settings:
                 "LAB_OWNER_PASSWORD must be 8-64 characters with at least one digit and one uppercase letter"
             )
 
+        email_domain = optional("LAB_EMAIL_DOMAIN", "lab.local").lower()
+        owner_email = required("LAB_OWNER_EMAIL")
+        if owner_email.lower() in {f"{name}@{email_domain}" for name in ACCOUNT_NAMES}:
+            raise ConfigError(f"LAB_OWNER_EMAIL ({owner_email}) collides with a lab account address")
+
         return cls(
             lab_host=required("LAB_HOST"),
-            owner_email=required("LAB_OWNER_EMAIL"),
+            owner_email=owner_email,
             owner_password=owner_password,
             litellm_master_key=required("LITELLM_MASTER_KEY"),
             qdrant_api_key=required("QDRANT_API_KEY"),
@@ -66,7 +73,7 @@ class Settings:
             qdrant_url=optional("LAB_QDRANT_URL", "http://qdrant:6333"),
             ollama_url=optional("LAB_OLLAMA_URL", "http://ollama:11434"),
             docling_url=optional("LAB_DOCLING_URL", "http://docling:5001"),
-            email_domain=optional("LAB_EMAIL_DOMAIN", "lab.local"),
+            email_domain=email_domain,
             state_dir=optional("LAB_STATE_DIR", "/state"),
             workflows_dir=optional("LAB_WORKFLOWS_DIR", "/workflows"),
             embed_models=_split(optional("LAB_EMBED_MODELS", "embed-bge-m3,embed-nomic")),

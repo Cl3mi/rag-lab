@@ -19,3 +19,19 @@ def test_parser_accepts_commands(argv, command):
 def test_reset_requires_names_or_all():
     args = build_parser().parse_args(["reset"])
     assert args.names == [] and args.all is False
+
+
+def test_reset_without_names_returns_2(capsys):
+    from lab.__main__ import main
+    assert main(["reset"]) == 2
+
+
+def test_reset_all_with_names_returns_2():
+    from lab.__main__ import main
+    assert main(["reset", "--all", "student01"]) == 2
+
+
+def test_reset_unknown_name_lists_known_names(capsys):
+    from lab.__main__ import main
+    assert main(["reset", "nobody"]) == 2
+    assert "student01" in capsys.readouterr().err

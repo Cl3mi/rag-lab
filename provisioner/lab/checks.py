@@ -52,8 +52,8 @@ def run_checks(settings: Settings, store: AccountStore, n8n_factory: Callable, l
 def _ollama_models(settings: Settings, http_get) -> str:
     status, body = http_get(f"{settings.ollama_url}/api/tags")
     _expect(status == 200, f"HTTP {status}")
-    present = {model["name"].split(":")[0] for model in json.loads(body)["models"]}
-    missing = [m for m in settings.ollama_models if m not in present]
+    present = {model["name"].removesuffix(":latest") for model in json.loads(body)["models"]}
+    missing = [m for m in settings.ollama_models if m.removesuffix(":latest") not in present]
     _expect(not missing, f"missing: {', '.join(missing)} (run setup.sh again)")
     return ", ".join(sorted(present))
 
@@ -77,7 +77,13 @@ def _account(settings: Settings, n8n_factory, litellm, acc) -> str:
 
 
 def run_load(settings: Settings, store: AccountStore, litellm) -> list[Result]:
-    model = litellm.chat_models(settings.embed_models)[0]
+    try:
+        models = litellm.chat_models(settings.embed_models)
+    except Exception as exc:
+        return [Result("load", False, f"could not list chat models: {exc}")]
+    if not models:
+        return [Result("load", False, "no chat model configured in litellm/config.yaml")]
+    model = models[0]
 
     def one(acc) -> Result:
         start = time.monotonic()

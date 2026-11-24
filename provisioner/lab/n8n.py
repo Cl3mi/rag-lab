@@ -2,13 +2,17 @@
 
 One client = one browser session (cookie jar). Create one per user you log in as.
 """
+import time
 from urllib.parse import parse_qs, urlparse
 
 import httpx
 
 
 class N8nError(RuntimeError):
-    pass
+    def __init__(self, message: str, status_code: int | None = None, retry_after: int | None = None):
+        super().__init__(message)
+        self.status_code = status_code
+        self.retry_after = retry_after
 
 
 def _token_from(url: str | None) -> str:
@@ -19,7 +23,8 @@ def _token_from(url: str | None) -> str:
 
 
 class N8nClient:
-    def __init__(self, base_url: str, transport: httpx.BaseTransport | None = None):
+    def __init__(self, base_url: str, transport: httpx.BaseTransport | None = None, sleep=time.sleep):
+        self._sleep = sleep
         self._base_url = base_url
         self._transport = transport
         self._http = httpx.Client(base_url=base_url, transport=transport, timeout=60)
@@ -27,7 +32,10 @@ class N8nClient:
     def _call(self, method: str, path: str, **kwargs):
         response = self._http.request(method, path, **kwargs)
         if response.status_code >= 400:
-            raise N8nError(f"{method} {path} -> {response.status_code}: {response.text[:300]}")
+            header = response.headers.get("retry-after", "")
+            retry_after = int(header) if header.isdigit() else None
+            raise N8nError(f"{method} {path} -> {response.status_code}: {response.text[:300]}",
+                           response.status_code, retry_after)
         return self._data(method, path, response)
 
     @staticmethod
@@ -54,7 +62,16 @@ class N8nClient:
         self._call("POST", "/rest/owner/setup", json=body)
 
     def login(self, email: str, password: str) -> None:
-        self._call("POST", "/rest/login", json={"emailOrLdapLoginId": email, "password": password})
+        # n8n allows 5 logins per minute per email; wait out a 429 instead of failing.
+        for attempt in range(3):
+            try:
+                self._call("POST", "/rest/login", json={"emailOrLdapLoginId": email, "password": password})
+                return
+            except N8nError as exc:
+                if exc.status_code != 429 or attempt == 2:
+                    raise
+                self._sleep(exc.retry_after or 61)
+
 
     def list_users(self) -> list[dict]:
         data = self._call("GET", "/rest/users", params={"take": 100})
@@ -78,7 +95,7 @@ class N8nClient:
         with httpx.Client(base_url=self._base_url, transport=self._transport, timeout=60) as http:
             response = http.post(path, json=body)
         if response.status_code >= 400:
-            raise N8nError(f"POST {path} -> {response.status_code}: {response.text[:300]}")
+            raise N8nError(f"POST {path} -> {response.status_code}: {response.text[:300]}", response.status_code)
         return self._data("POST", path, response)["id"]
 
     def delete_user(self, user_id: str) -> None:
@@ -90,15 +107,20 @@ class N8nClient:
     def create_credential(self, name: str, type_: str, data: dict) -> str:
         return self._call("POST", "/rest/credentials", json={"name": name, "type": type_, "data": data})["id"]
 
+    def update_credential(self, credential_id: str, name: str, type_: str, data: dict) -> None:
+        self._call("PATCH", f"/rest/credentials/{credential_id}", json={"name": name, "type": type_, "data": data})
+
     def delete_credential(self, credential_id: str) -> None:
         self._call("DELETE", f"/rest/credentials/{credential_id}")
 
-    def list_workflows(self) -> list[dict]:
-        return self._call("GET", "/rest/workflows")
+    def list_workflows(self, archived: bool = False) -> list[dict]:
+        params = {"filter": '{"isArchived":true}'} if archived else None
+        return self._call("GET", "/rest/workflows", params=params)
 
     def create_workflow(self, workflow: dict) -> str:
         return self._call("POST", "/rest/workflows", json=workflow)["id"]
 
-    def delete_workflow(self, workflow_id: str) -> None:
-        self._call("POST", f"/rest/workflows/{workflow_id}/archive")
+    def delete_workflow(self, workflow_id: str, archived: bool = False) -> None:
+        if not archived:
+            self._call("POST", f"/rest/workflows/{workflow_id}/archive")
         self._call("DELETE", f"/rest/workflows/{workflow_id}")

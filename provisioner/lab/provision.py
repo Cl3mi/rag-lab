@@ -10,6 +10,10 @@ CRED_LAB_AI = "Lab AI"
 CRED_VECTOR_DB = "Vector DB"
 
 
+class ProvisionError(RuntimeError):
+    pass
+
+
 class Provisioner:
     def __init__(self, settings: Settings, store: AccountStore, n8n_factory: Callable, litellm, qdrant,
                  templates: list[tuple[str, str]], log: Callable[[str], None] = print):
@@ -24,23 +28,30 @@ class Provisioner:
     # ---- public commands
 
     def setup(self) -> None:
+        """Idempotent and non-destructive: never wipes student work. One failing account does not stop the rest."""
         owner = self._owner_session()
         users = {user["email"]: user for user in owner.list_users()}
+        failed = []
         for acc in self.store.accounts():
-            self._ensure_user(owner, users.get(acc.email), acc)
-            key_changed = self._ensure_key(acc)
-            self.store.save()
-            session = self._session(acc)
-            if key_changed:
-                self.log(f"{acc.name}: new LiteLLM key, resetting account content")
-                self._wipe(session, acc)
-            self._ensure_content(session, acc)
-            self.log(f"{acc.name}: ok")
+            try:
+                session = self._ensure_user(owner, users.get(acc.email), acc)
+                self._ensure_key(acc)
+                self.store.save()  # a crash must never lose an issued key
+                self._ensure_content(session, acc)
+                self.store.save()
+                self.log(f"{acc.name}: ok")
+            except Exception as exc:
+                self.log(f"!! {acc.name}: FAILED: {exc}")
+                failed.append(acc.name)
+        if failed:
+            raise ProvisionError(f"setup failed for: {', '.join(failed)}")
 
     def reset(self, names: list[str]) -> None:
         accounts = [self.store.get(name) for name in names]  # KeyError on unknown names before touching anything
         for acc in accounts:
             session = self._session(acc)
+            self._ensure_key(acc)  # before wiping, so the new credential gets a valid key
+            self.store.save()
             self._wipe(session, acc)
             self._ensure_content(session, acc)
             self.log(f"{acc.name}: reset")
@@ -68,13 +79,20 @@ class Provisioner:
         session.login(acc.email, acc.password)
         return session
 
-    def _ensure_user(self, owner, existing: dict | None, acc: Account) -> None:
+    def _ensure_user(self, owner, existing: dict | None, acc: Account):
+        """Returns a logged-in session for the account (one login per account per run)."""
         if existing and not existing["isPending"]:
             try:
-                self._session(acc)
+                session = self._session(acc)
                 acc.n8n_user_id = existing["id"]
-                return
-            except N8nError:
+                return session
+            except N8nError as exc:
+                if exc.status_code != 401:
+                    raise
+                if acc.n8n_user_id == existing["id"]:
+                    self.log(f"!! {acc.name}: password was changed in n8n - skipped "
+                             f"(use ./reset.sh {acc.name} or fix manually)")
+                    raise ProvisionError("password was changed in n8n") from exc
                 self.log(f"!! {acc.name}: stored password does not work (state file lost?) - recreating user")
         if existing:
             owner.delete_user(existing["id"])
@@ -82,6 +100,7 @@ class Provisioner:
         first, last = acc.display_name
         acc.n8n_user_id = owner.accept_invitation(token, first, last, acc.password)
         self.log(f"{acc.name}: user created")
+        return self._session(acc)
 
     def _ensure_key(self, acc: Account) -> bool:
         if acc.litellm_key and self.litellm.key_is_valid(acc.litellm_key):
@@ -91,9 +110,12 @@ class Provisioner:
 
     def _ensure_content(self, session, acc: Account) -> None:
         creds = {c["name"]: c["id"] for c in session.list_credentials()}
-        if CRED_LAB_AI not in creds:
-            creds[CRED_LAB_AI] = session.create_credential(
-                CRED_LAB_AI, "openAiApi", {"apiKey": acc.litellm_key, "url": f"{self.settings.litellm_url}/v1"})
+        lab_ai = {"apiKey": acc.litellm_key, "url": f"{self.settings.litellm_url}/v1"}
+        if CRED_LAB_AI in creds:
+            # The stored key can't be read back from n8n, so always rewrite it (keeps the credential id).
+            session.update_credential(creds[CRED_LAB_AI], CRED_LAB_AI, "openAiApi", lab_ai)
+        else:
+            creds[CRED_LAB_AI] = session.create_credential(CRED_LAB_AI, "openAiApi", lab_ai)
         if CRED_VECTOR_DB not in creds:
             creds[CRED_VECTOR_DB] = session.create_credential(
                 CRED_VECTOR_DB, "qdrantApi", {"qdrantUrl": self.settings.qdrant_url, "apiKey": self.settings.qdrant_api_key})
@@ -113,6 +135,8 @@ class Provisioner:
     def _wipe(self, session, acc: Account) -> None:
         for wf in session.list_workflows():
             session.delete_workflow(wf["id"])
+        for wf in session.list_workflows(archived=True):
+            session.delete_workflow(wf["id"], archived=True)
         for cred in session.list_credentials():
             session.delete_credential(cred["id"])
         self.qdrant.delete_collection(acc.collection)

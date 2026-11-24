@@ -40,3 +40,12 @@ def test_missing_required_value_raises_with_name():
 def test_weak_owner_password_is_rejected(password):
     with pytest.raises(ConfigError, match="LAB_OWNER_PASSWORD"):
         Settings.from_env(dict(BASE_ENV, LAB_OWNER_PASSWORD=password))
+
+
+def test_owner_email_must_not_collide_with_account_email():
+    with pytest.raises(ConfigError, match="LAB_OWNER_EMAIL"):
+        Settings.from_env({**BASE_ENV, "LAB_OWNER_EMAIL": "Student01@LAB.local"})
+
+
+def test_email_domain_is_lowercased():
+    assert Settings.from_env({**BASE_ENV, "LAB_EMAIL_DOMAIN": "Lab.Example"}).email_domain == "lab.example"

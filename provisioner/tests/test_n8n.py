@@ -127,3 +127,55 @@ def test_non_json_success_raises_n8n_error_and_empty_body_is_none():
     with pytest.raises(N8nError, match="JSON"):
         client.list_credentials()
     assert client.list_credentials() is None
+
+
+def test_login_retries_on_429_using_retry_after():
+    answers = iter([httpx.Response(429, headers={"retry-after": "7"}), httpx.Response(200, json={"data": {}})])
+    sleeps = []
+    client = N8nClient("http://n8n", transport=httpx.MockTransport(lambda r: next(answers)), sleep=sleeps.append)
+    client.login("a@b", "pw")
+    assert sleeps == [7]
+
+
+def test_login_gives_up_after_two_retries_and_default_wait():
+    sleeps = []
+    client = N8nClient("http://n8n", transport=httpx.MockTransport(lambda r: httpx.Response(429)), sleep=sleeps.append)
+    with pytest.raises(N8nError) as exc:
+        client.login("a@b", "pw")
+    assert exc.value.status_code == 429
+    assert sleeps == [61, 61]
+
+
+def test_login_wrong_password_has_status_401():
+    client = make_client(lambda r: httpx.Response(401, text="nope"))
+    with pytest.raises(N8nError) as exc:
+        client.login("a@b", "pw")
+    assert exc.value.status_code == 401
+
+
+def test_update_credential_patches_in_place():
+    def handler(request):
+        assert request.method == "PATCH" and request.url.path == "/rest/credentials/c1"
+        assert json.loads(request.content) == {"name": "Lab AI", "type": "openAiApi", "data": {"apiKey": "k"}}
+        return httpx.Response(200, json={"data": {"id": "c1"}})
+
+    make_client(handler).update_credential("c1", "Lab AI", "openAiApi", {"apiKey": "k"})
+
+
+def test_list_workflows_archived_sends_filter():
+    def handler(request):
+        assert json.loads(request.url.params["filter"]) == {"isArchived": True}
+        return httpx.Response(200, json={"data": []})
+
+    make_client(handler).list_workflows(archived=True)
+
+
+def test_delete_archived_workflow_skips_archive_call():
+    calls = []
+
+    def handler(request):
+        calls.append((request.method, request.url.path))
+        return httpx.Response(200, json={"data": True})
+
+    make_client(handler).delete_workflow("w1", archived=True)
+    assert calls == [("DELETE", "/rest/workflows/w1")]

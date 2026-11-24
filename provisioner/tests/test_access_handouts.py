@@ -23,3 +23,10 @@ def test_handouts_contain_every_account_with_password_and_url():
         assert acc.email in html and acc.password in html
     assert html.count("http://10.0.0.5/") >= 10
     assert html.count("<svg") == 10
+
+
+def test_handouts_escape_html_in_passwords():
+    from lab.accounts import Account
+    acc = Account("student01", "s@lab.local", '<b>&"')
+    html = render_handouts("http://x/", [acc])
+    assert "<b>" not in html and "&lt;b&gt;&amp;&quot;" in html

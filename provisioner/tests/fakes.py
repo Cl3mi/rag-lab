@@ -1,6 +1,7 @@
 """In-memory stand-ins for the n8n, LiteLLM and Qdrant clients."""
 import itertools
 
+from lab.litellm import LiteLLMError
 from lab.n8n import N8nError
 
 _ids = itertools.count(1)
@@ -13,6 +14,10 @@ class FakeN8nServer:
         self.credentials = {}  # email -> {id: {"name", "type", "data"}}
         self.workflows = {}  # email -> {id: workflow}
         self.tokens = {}  # token -> email
+        self.archived = {}  # email -> {id: workflow}
+        self.fail_login = {}  # email -> HTTP status that login should fail with
+        self.logins = {}  # email -> number of login calls
+        self.deleted = []  # ("workflow" | "credential" | "user", id)
 
     def client(self):
         return FakeN8nClient(self)
@@ -30,16 +35,23 @@ class FakeN8nClient:
         self.s.owner = (email, password)
 
     def login(self, email, password):
+        self.s.logins[email] = self.s.logins.get(email, 0) + 1
+        if email in self.s.fail_login:
+            status = self.s.fail_login[email]
+            raise N8nError(f"POST /rest/login -> {status}", status)
         if self.s.owner == (email, password):
             self.email = email
             return
         user = self.s.users.get(email)
         if not user or user["isPending"] or user["password"] != password:
-            raise N8nError("POST /rest/login -> 401")
+            raise N8nError("POST /rest/login -> 401", 401)
         self.email = email
 
     def list_users(self):
-        return [{"id": u["id"], "email": e, "isPending": u["isPending"]} for e, u in self.s.users.items()]
+        users = [{"id": u["id"], "email": e, "isPending": u["isPending"]} for e, u in self.s.users.items()]
+        if self.s.owner:
+            users.append({"id": "owner", "email": self.s.owner[0], "isPending": False})
+        return users
 
     def invite(self, email):
         self.s.users[email] = {"id": f"u{next(_ids)}", "password": None, "isPending": True}
@@ -55,6 +67,7 @@ class FakeN8nClient:
     def delete_user(self, user_id):
         email = next(e for e, u in self.s.users.items() if u["id"] == user_id)
         del self.s.users[email]
+        self.s.deleted.append(("user", user_id))
         self.s.credentials.pop(email, None)
         self.s.workflows.pop(email, None)
 
@@ -66,24 +79,32 @@ class FakeN8nClient:
         self.s.credentials.setdefault(self.email, {})[cid] = {"name": name, "type": type_, "data": data}
         return cid
 
+    def update_credential(self, cid, name, type_, data):
+        self.s.credentials[self.email][cid] = {"name": name, "type": type_, "data": data}
+
     def delete_credential(self, cid):
         del self.s.credentials[self.email][cid]
+        self.s.deleted.append(("credential", cid))
 
-    def list_workflows(self):
-        return [{"id": i, "name": w["name"]} for i, w in self.s.workflows.get(self.email, {}).items()]
+    def list_workflows(self, archived=False):
+        source = self.s.archived if archived else self.s.workflows
+        return [{"id": i, "name": w["name"]} for i, w in source.get(self.email, {}).items()]
 
     def create_workflow(self, workflow):
         wid = f"w{next(_ids)}"
         self.s.workflows.setdefault(self.email, {})[wid] = workflow
         return wid
 
-    def delete_workflow(self, wid):
-        del self.s.workflows[self.email][wid]
+    def delete_workflow(self, wid, archived=False):
+        source = self.s.archived if archived else self.s.workflows
+        del source[self.email][wid]
+        self.s.deleted.append(("workflow", wid))
 
 
 class FakeLiteLLM:
     def __init__(self):
         self.keys = {}  # key -> alias
+        self.info_error = None  # HTTP status key_is_valid should fail with
 
     def generate_key(self, alias):
         key = f"sk-{alias}-{next(_ids)}"
@@ -91,6 +112,8 @@ class FakeLiteLLM:
         return key
 
     def key_is_valid(self, key):
+        if self.info_error:
+            raise LiteLLMError(f"GET /key/info -> {self.info_error}", self.info_error)
         return key in self.keys
 
     def delete_keys(self, keys):

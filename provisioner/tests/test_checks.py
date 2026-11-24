@@ -81,3 +81,43 @@ def test_run_load_reports_each_account_and_summary(ctx):
 def test_format_results_marks_pass_and_fail():
     text = format_results([Result("a", True, "fine"), Result("b", False, "bad")])
     assert "PASS  a" in text and "FAIL  b" in text and "1 of 2 checks failed" in text
+
+
+def test_run_load_without_chat_model_returns_failed_result(ctx):
+    settings, store = ctx
+    _, litellm, _, _ = good_services()
+    litellm.chat_models = ok([])
+    (result,) = run_load(settings, store, litellm)
+    assert result.name == "load" and not result.ok
+
+
+def test_run_load_when_model_lookup_raises_returns_failed_result(ctx):
+    settings, store = ctx
+    _, litellm, _, _ = good_services()
+    litellm.chat_models = boom
+    (result,) = run_load(settings, store, litellm)
+    assert not result.ok and "down" in result.detail
+
+
+def test_run_load_reports_one_failed_embed(ctx):
+    settings, store = ctx
+    _, litellm, _, _ = good_services()
+
+    def embed(key, model, text):
+        if key == "sk-student01":
+            raise RuntimeError("embed broke")
+        return [0.1]
+
+    litellm.embed = embed
+    results = run_load(settings, store, litellm)
+    assert "1 failed" in results[-1].detail and not results[-1].ok
+
+
+def test_ollama_models_match_tags(ctx):
+    settings, store = ctx
+    n8n, litellm, qdrant, _ = good_services()
+    http_get = lambda url: (200, '{"models":[{"name":"bge-m3:567m"},{"name":"nomic-embed-text:latest"}]}')
+    results = run_checks(settings, store, n8n, litellm, qdrant, http_get)
+    # "bge-m3" is installed only as bge-m3:567m, which is not the default tag, so it counts as missing
+    failed = {r.name: r.detail for r in results if not r.ok}
+    assert "bge-m3" in failed["ollama models"] and "nomic" not in failed["ollama models"]
