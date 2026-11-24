@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Shared helpers for the lab scripts. Source it; don't run it.
+
+LAB_ROOT="${LAB_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+
+if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
+  C_GREEN=$'\e[32m' C_RED=$'\e[31m' C_YELLOW=$'\e[33m' C_BOLD=$'\e[1m' C_RESET=$'\e[0m'
+else
+  C_GREEN="" C_RED="" C_YELLOW="" C_BOLD="" C_RESET=""
+fi
+
+REPORT_PASS=0 REPORT_WARN=0 REPORT_FAIL=0
+
+section() { printf '\n%s== %s%s\n' "$C_BOLD" "$1" "$C_RESET"; }
+info()    { printf '      %s\n' "$*"; }
+pass()    { REPORT_PASS=$((REPORT_PASS + 1)); printf '%sPASS%s  %s\n' "$C_GREEN" "$C_RESET" "$1"; [[ -n "${2:-}" ]] && info "$2"; return 0; }
+warn()    { REPORT_WARN=$((REPORT_WARN + 1)); printf '%sWARN%s  %s\n' "$C_YELLOW" "$C_RESET" "$1"; [[ -n "${2:-}" ]] && info "$2"; return 0; }
+fail()    { REPORT_FAIL=$((REPORT_FAIL + 1)); printf '%sFAIL%s  %s\n' "$C_RED" "$C_RESET" "$1"; [[ -n "${2:-}" ]] && info "$2"; return 0; }
+die()     { printf '%sERROR%s %s\n' "$C_RED" "$C_RESET" "$*" >&2; exit 1; }
+
+report_summary() {
+  printf '\n%s%d failed, %d warnings, %d passed%s\n' "$C_BOLD" "$REPORT_FAIL" "$REPORT_WARN" "$REPORT_PASS" "$C_RESET"
+  [[ $REPORT_FAIL -eq 0 ]]
+}
+
+# Value of KEY in .env (empty if missing).
+lab_env() {
+  [[ -f "$LAB_ROOT/.env" ]] || return 0
+  grep -E "^$1=" "$LAB_ROOT/.env" | tail -n1 | cut -d= -f2- || true
+}
+
+# Replace or append KEY=VALUE in .env.
+set_env_value() {
+  local key="$1" value="$2" file="$LAB_ROOT/.env"
+  if grep -qE "^$key=" "$file" 2>/dev/null; then
+    sed -i "s|^$key=.*|$key=$value|" "$file"
+  else
+    printf '%s=%s\n' "$key" "$value" >> "$file"
+  fi
+}
+
+# docker compose with the override files for LAB_MODE (gpu | cpu | dev).
+compose() {
+  local mode files=(-f "$LAB_ROOT/docker-compose.yml")
+  mode="$(lab_env LAB_MODE)"
+  case "${mode:-gpu}" in
+    gpu) ;;
+    cpu) files+=(-f "$LAB_ROOT/compose.cpu.yml") ;;
+    dev) files+=(-f "$LAB_ROOT/compose.cpu.yml" -f "$LAB_ROOT/compose.dev.yml") ;;
+    *) die "Unknown LAB_MODE '$mode' in .env (use gpu, cpu or dev)" ;;
+  esac
+  docker compose --project-directory "$LAB_ROOT" "${files[@]}" "$@"
+}
+
+# Abort early when .env is missing (the provisioner service needs it).
+require_env() { [[ -f "$LAB_ROOT/.env" ]] || die "No .env - run ./setup.sh first"; }
+
+# Run the provisioner CLI: lab <command> [args]
+lab() { compose run --rm provisioner python -m lab "$@"; }
+
+# "<interface> <ipv4>" pairs that students could reach, skipping loopback and Docker bridges.
+candidate_ips() {
+  ip -4 -o addr show scope global 2>/dev/null \
+    | awk '{ split($4, a, "/"); print $2, a[1] }' \
+    | grep -vE '^(lo|docker[0-9]*|br-[^ ]+|veth[^ ]*|virbr[0-9]*) ' || true
+}
