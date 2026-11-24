@@ -119,3 +119,22 @@ def test_embed_base64_requests_base64_and_returns_raw_value():
         return httpx.Response(200, json={"data": [{"embedding": "AAAAAA=="}]})
 
     assert make_client(handler).embed_base64("sk-user", "embed-bge-m3", "hallo") == "AAAAAA=="
+
+
+def test_delete_key_alias_sends_alias_and_ignores_404():
+    import pytest
+    from lab.litellm import LiteLLMError
+    bodies = []
+
+    def handler(request):
+        assert request.url.path == "/key/delete"
+        bodies.append(json.loads(request.content))
+        return httpx.Response(404 if len(bodies) == 2 else 200, json={})
+
+    client = make_client(handler)
+    client.delete_key_alias("student01")
+    client.delete_key_alias("student01")  # nothing left: LiteLLM answers 404
+    assert bodies == [{"key_aliases": ["student01"]}] * 2
+
+    with pytest.raises(LiteLLMError):
+        make_client(lambda r: httpx.Response(500, json={})).delete_key_alias("x")

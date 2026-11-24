@@ -107,6 +107,8 @@ class FakeLiteLLM:
         self.info_error = None  # HTTP status key_is_valid should fail with
 
     def generate_key(self, alias):
+        if alias in self.keys.values():  # LiteLLM v1.108 requires unique key aliases (400)
+            raise LiteLLMError(f"Key with alias '{alias}' already exists", 400)
         key = f"sk-{alias}-{next(_ids)}"
         self.keys[key] = alias
         return key
@@ -119,6 +121,10 @@ class FakeLiteLLM:
     def delete_keys(self, keys):
         for key in keys:
             self.keys.pop(key, None)
+
+    def delete_key_alias(self, alias):
+        for key in [k for k, a in self.keys.items() if a == alias]:
+            del self.keys[key]
 
 
 class FakeQdrant:

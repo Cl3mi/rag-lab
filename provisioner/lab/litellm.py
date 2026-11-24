@@ -52,6 +52,14 @@ class LiteLLMClient:
                 if exc.status_code not in (400, 404):
                     raise
 
+    def delete_key_alias(self, alias: str) -> None:
+        """Deletes the key(s) with this alias, e.g. orphans left behind by a lost state file (404 = none)."""
+        try:
+            self._call("POST", "/key/delete", json={"key_aliases": [alias]})
+        except LiteLLMError as exc:
+            if exc.status_code != 404:
+                raise
+
     def list_models(self, api_key: str | None = None) -> list[str]:
         return [model["id"] for model in self._call("GET", "/v1/models", api_key)["data"]]
 

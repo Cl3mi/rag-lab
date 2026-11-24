@@ -150,6 +150,18 @@ def test_lost_state_recreates_user_and_logs_loudly(env):
     assert any("state file lost" in m for m in LOG)
 
 
+def test_lost_state_file_replaces_orphaned_litellm_key(env):
+    prov, server, litellm, _, store = env
+    prov.setup()
+    acc = store.get("student06")
+    orphan = acc.litellm_key
+    acc.litellm_key = None  # state file lost: the key with alias student06 still exists in LiteLLM
+    prov.setup()
+    assert acc.litellm_key and acc.litellm_key != orphan
+    assert orphan not in litellm.keys
+    assert creds_of(server, acc.email)[CRED_LAB_AI]["data"]["apiKey"] == acc.litellm_key
+
+
 def test_litellm_5xx_fails_that_account_only(env):
     prov, server, litellm, _, store = env
     prov.setup()

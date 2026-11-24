@@ -121,6 +121,9 @@ class Provisioner:
     def _ensure_key(self, acc: Account) -> None:
         if acc.litellm_key and self.litellm.key_is_valid(acc.litellm_key):
             return
+        # Aliases must be unique in LiteLLM. A key still holding this alias is an orphan (state file lost,
+        # or the stored key was blocked), so revoke it before issuing the replacement.
+        self.litellm.delete_key_alias(acc.name)
         acc.litellm_key = self.litellm.generate_key(acc.name)
 
     def _ensure_content(self, session, acc: Account) -> None:
