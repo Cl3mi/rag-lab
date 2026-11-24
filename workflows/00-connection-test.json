@@ -62,7 +62,7 @@
       "typeVersion": 1,
       "position": [-60, -380],
       "parameters": {
-        "content": "## 🔌 Connection test (__ACCOUNT__)\nClick **Test workflow**. All three nodes on the right should turn green.\nIf one is red, tell your tutor which one.",
+        "content": "## 🔌 Connection test (__ACCOUNT__)\nClick **Execute workflow**. All three nodes on the right should turn green.\nIf one is red, tell your tutor which one.",
         "width": 420,
         "height": 180
       }

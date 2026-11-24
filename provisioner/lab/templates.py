@@ -17,7 +17,7 @@ def load_templates(directory: Path) -> list[tuple[str, str]]:
 
 def render(template: str, values: dict[str, str]) -> dict:
     for placeholder, value in values.items():
-        template = template.replace(placeholder, value)
+        template = template.replace(placeholder, json.dumps(value)[1:-1])
     leftover = sorted(set(_PLACEHOLDER.findall(template)))
     if leftover:
         raise TemplateError(f"Unreplaced placeholders: {', '.join(leftover)}")

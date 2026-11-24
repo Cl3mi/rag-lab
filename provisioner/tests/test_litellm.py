@@ -51,3 +51,61 @@ def test_chat_models_excludes_embedding_aliases():
         return httpx.Response(200, json={"data": [{"id": "embed-bge-m3"}, {"id": "gpt-x"}]})
 
     assert make_client(handler).chat_models(("embed-bge-m3",)) == ["gpt-x"]
+
+
+def test_key_is_valid_raises_on_server_error():
+    import pytest
+    from lab.litellm import LiteLLMError
+
+    def handler(request):
+        return httpx.Response(500, json={"error": "boom"})
+
+    with pytest.raises(LiteLLMError):
+        make_client(handler).key_is_valid("sk-x")
+
+
+def test_delete_keys_empty_sends_nothing():
+    def handler(request):
+        raise AssertionError("no request expected")
+
+    make_client(handler).delete_keys([])
+
+
+def test_delete_keys_one_by_one_ignores_missing():
+    import pytest
+    from lab.litellm import LiteLLMError
+    deleted = []
+
+    def handler(request):
+        key = json.loads(request.content)["keys"][0]
+        if key == "b":
+            return httpx.Response(404, json={"error": "not found"})
+        deleted.append(key)
+        return httpx.Response(200, json={})
+
+    make_client(handler).delete_keys(["a", "b", "c"])
+    assert deleted == ["a", "c"]
+
+    def failing(request):
+        return httpx.Response(500, json={})
+
+    with pytest.raises(LiteLLMError):
+        make_client(failing).delete_keys(["a"])
+
+
+def test_non_json_success_raises_litellm_error():
+    import pytest
+    from lab.litellm import LiteLLMError
+
+    def handler(request):
+        return httpx.Response(200, text="<html>")
+
+    with pytest.raises(LiteLLMError, match="JSON"):
+        make_client(handler).list_models()
+
+
+def test_chat_returns_empty_string_for_null_content():
+    def handler(request):
+        return httpx.Response(200, json={"choices": [{"message": {"content": None}}]})
+
+    assert make_client(handler).chat("sk", "m", "hi") == ""

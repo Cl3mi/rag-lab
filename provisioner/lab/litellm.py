@@ -3,7 +3,9 @@ import httpx
 
 
 class LiteLLMError(RuntimeError):
-    pass
+    def __init__(self, message: str, status_code: int | None = None):
+        super().__init__(message)
+        self.status_code = status_code
 
 
 class LiteLLMClient:
@@ -11,12 +13,17 @@ class LiteLLMClient:
         self._master_key = master_key
         self._http = httpx.Client(base_url=base_url, transport=transport, timeout=120)
 
-    def _call(self, method: str, path: str, api_key: str | None = None, **kwargs) -> dict:
+    def _call(self, method: str, path: str, api_key: str | None = None, **kwargs) -> dict | None:
         headers = {"Authorization": f"Bearer {api_key or self._master_key}"}
         response = self._http.request(method, path, headers=headers, **kwargs)
         if response.status_code >= 400:
-            raise LiteLLMError(f"{method} {path} -> {response.status_code}: {response.text[:300]}")
-        return response.json()
+            raise LiteLLMError(f"{method} {path} -> {response.status_code}: {response.text[:300]}", response.status_code)
+        if not response.content:
+            return None
+        try:
+            return response.json()
+        except ValueError as exc:
+            raise LiteLLMError(f"{method} {path} returned non-JSON body: {response.text[:200]}") from exc
 
     def is_ready(self) -> bool:
         try:
@@ -31,12 +38,19 @@ class LiteLLMClient:
         try:
             self._call("GET", "/key/info", params={"key": key})
             return True
-        except LiteLLMError:
-            return False
+        except LiteLLMError as exc:
+            if exc.status_code in (400, 401, 404):
+                return False
+            raise
 
     def delete_keys(self, keys: list[str]) -> None:
-        if keys:
-            self._call("POST", "/key/delete", json={"keys": keys})
+        # One request per key: LiteLLM fails the whole batch if any key is already gone.
+        for key in keys:
+            try:
+                self._call("POST", "/key/delete", json={"keys": [key]})
+            except LiteLLMError as exc:
+                if exc.status_code not in (400, 404):
+                    raise
 
     def list_models(self, api_key: str | None = None) -> list[str]:
         return [model["id"] for model in self._call("GET", "/v1/models", api_key)["data"]]
@@ -50,4 +64,4 @@ class LiteLLMClient:
 
     def chat(self, api_key: str, model: str, prompt: str) -> str:
         body = {"model": model, "messages": [{"role": "user", "content": prompt}], "max_tokens": 20}
-        return self._call("POST", "/v1/chat/completions", api_key, json=body)["choices"][0]["message"]["content"]
+        return self._call("POST", "/v1/chat/completions", api_key, json=body)["choices"][0]["message"]["content"] or ""

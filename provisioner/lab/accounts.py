@@ -1,5 +1,6 @@
 """The fixed list of lab accounts and their persisted credentials (state/accounts.json)."""
 import json
+import os
 import random
 import re
 import secrets
@@ -64,4 +65,7 @@ class AccountStore:
             return
         self._path.parent.mkdir(parents=True, exist_ok=True)
         payload = {name: asdict(acc) for name, acc in self._accounts.items()}
-        self._path.write_text(json.dumps(payload, indent=2))
+        tmp = self._path.with_name(self._path.name + ".tmp")
+        tmp.write_text(json.dumps(payload, indent=2))
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, self._path)

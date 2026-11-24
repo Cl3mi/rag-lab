@@ -11,15 +11,33 @@ class N8nError(RuntimeError):
     pass
 
 
+def _token_from(url: str | None) -> str:
+    tokens = parse_qs(urlparse(url or "").query).get("token")
+    if not tokens:
+        raise N8nError(f"Invitation response has no token in inviteAcceptUrl: {url!r}")
+    return tokens[0]
+
+
 class N8nClient:
     def __init__(self, base_url: str, transport: httpx.BaseTransport | None = None):
+        self._base_url = base_url
+        self._transport = transport
         self._http = httpx.Client(base_url=base_url, transport=transport, timeout=60)
 
     def _call(self, method: str, path: str, **kwargs):
         response = self._http.request(method, path, **kwargs)
         if response.status_code >= 400:
             raise N8nError(f"{method} {path} -> {response.status_code}: {response.text[:300]}")
-        return response.json().get("data")
+        return self._data(method, path, response)
+
+    @staticmethod
+    def _data(method: str, path: str, response: httpx.Response):
+        if not response.content:
+            return None
+        try:
+            return response.json().get("data")
+        except ValueError as exc:
+            raise N8nError(f"{method} {path} returned non-JSON body: {response.text[:200]}") from exc
 
     def is_ready(self) -> bool:
         try:
@@ -39,20 +57,29 @@ class N8nClient:
         self._call("POST", "/rest/login", json={"emailOrLdapLoginId": email, "password": password})
 
     def list_users(self) -> list[dict]:
-        data = self._call("GET", "/rest/users")
-        return data["items"] if isinstance(data, dict) else data
+        data = self._call("GET", "/rest/users", params={"take": 100})
+        if not isinstance(data, dict):
+            return data
+        if data.get("count", len(data["items"])) > len(data["items"]):
+            raise N8nError(f"User list truncated: {len(data['items'])} of {data['count']}")
+        return data["items"]
 
     def invite(self, email: str) -> str:
         data = self._call("POST", "/rest/invitations", json=[{"email": email, "role": "global:member"}])
         result = data[0]
         if result.get("error"):
             raise N8nError(f"Invitation for {email} failed: {result['error']}")
-        query = urlparse(result["user"]["inviteAcceptUrl"]).query
-        return parse_qs(query)["token"][0]
+        return _token_from(result.get("user", {}).get("inviteAcceptUrl"))
 
     def accept_invitation(self, token: str, first_name: str, last_name: str, password: str) -> str:
         body = {"token": token, "firstName": first_name, "lastName": last_name, "password": password}
-        return self._call("POST", "/rest/invitations/accept", json=body)["id"]
+        # n8n answers with the invitee's session cookie; a separate client keeps the caller's session intact.
+        path = "/rest/invitations/accept"
+        with httpx.Client(base_url=self._base_url, transport=self._transport, timeout=60) as http:
+            response = http.post(path, json=body)
+        if response.status_code >= 400:
+            raise N8nError(f"POST {path} -> {response.status_code}: {response.text[:300]}")
+        return self._data("POST", path, response)["id"]
 
     def delete_user(self, user_id: str) -> None:
         self._call("DELETE", f"/rest/users/{user_id}")

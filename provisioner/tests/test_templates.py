@@ -42,3 +42,8 @@ def test_shipped_connection_test_template_renders():
     values = {"__LAB_AI_CRED_ID__": "c1", "__VECTOR_DB_CRED_ID__": "c2", "__COLLECTION__": "s", "__ACCOUNT__": "s"}
     wf = render(path.read_text(), values)
     assert wf["name"] == "00 Connection test"
+
+
+def test_render_json_escapes_substituted_values():
+    wf = render(TEMPLATE, {"__COLLECTION__": 'a"b\\c', "__LAB_AI_CRED_ID__": "c1"})
+    assert wf["nodes"][0]["parameters"]["collection"] == 'a"b\\c'

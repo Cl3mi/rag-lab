@@ -1,5 +1,6 @@
 """Settings for the provisioner, read from environment variables (.env)."""
 import os
+import re
 from dataclasses import dataclass
 from typing import Mapping
 
@@ -47,10 +48,17 @@ class Settings:
         def optional(name: str, default: str) -> str:
             return env.get(name, "").strip() or default
 
+        owner_password = required("LAB_OWNER_PASSWORD")
+        if not (8 <= len(owner_password) <= 64
+                and re.search(r"\d", owner_password) and re.search(r"[A-Z]", owner_password)):
+            raise ConfigError(
+                "LAB_OWNER_PASSWORD must be 8-64 characters with at least one digit and one uppercase letter"
+            )
+
         return cls(
             lab_host=required("LAB_HOST"),
             owner_email=required("LAB_OWNER_EMAIL"),
-            owner_password=required("LAB_OWNER_PASSWORD"),
+            owner_password=owner_password,
             litellm_master_key=required("LITELLM_MASTER_KEY"),
             qdrant_api_key=required("QDRANT_API_KEY"),
             n8n_url=optional("LAB_N8N_URL", "http://n8n:5678"),

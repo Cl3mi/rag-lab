@@ -34,3 +34,9 @@ def test_missing_required_value_raises_with_name():
     env = dict(BASE_ENV, LITELLM_MASTER_KEY="  ")
     with pytest.raises(ConfigError, match="LITELLM_MASTER_KEY"):
         Settings.from_env(env)
+
+
+@pytest.mark.parametrize("password", ["Owner-1", "owner-1234", "Owner-abcd", "A1" + "x" * 63])
+def test_weak_owner_password_is_rejected(password):
+    with pytest.raises(ConfigError, match="LAB_OWNER_PASSWORD"):
+        Settings.from_env(dict(BASE_ENV, LAB_OWNER_PASSWORD=password))

@@ -38,3 +38,11 @@ def test_display_name_splits_role_and_number():
     store = AccountStore({}, "lab.local", random.Random(1))
     assert store.get("tutor02").display_name == ("Tutor", "02")
     assert store.get("student07").display_name == ("Student", "07")
+
+
+def test_save_is_atomic_and_owner_only(tmp_path):
+    import os
+    path = tmp_path / "accounts.json"
+    AccountStore.load(path, "lab.local", random.Random(1))
+    assert os.stat(path).st_mode & 0o777 == 0o600
+    assert [p.name for p in tmp_path.iterdir()] == ["accounts.json"]

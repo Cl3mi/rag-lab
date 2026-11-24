@@ -79,3 +79,51 @@ def test_http_error_raises_with_status_and_path():
 
     with pytest.raises(N8nError, match=r"POST /rest/login -> 401"):
         make_client(handler).login("a", "b")
+
+
+def test_accept_invitation_does_not_overwrite_owner_session():
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        if request.url.path == "/rest/login":
+            return httpx.Response(200, json={"data": {}}, headers={"set-cookie": "n8n-auth=owner; Path=/"})
+        if request.url.path == "/rest/invitations/accept":
+            return httpx.Response(200, json={"data": {"id": "u9"}}, headers={"set-cookie": "n8n-auth=invitee; Path=/"})
+        return httpx.Response(200, json={"data": []})
+
+    client = make_client(handler)
+    client.login("o@b", "pw")
+    assert client.accept_invitation("tok", "A", "B", "pw") == "u9"
+    client.list_users()
+    assert "n8n-auth=owner" in seen[-1].headers["cookie"]
+    assert "invitee" not in seen[-1].headers["cookie"]
+
+
+def test_list_users_requests_take_100_and_fails_on_truncation():
+    def handler(request):
+        assert request.url.params["take"] == "100"
+        return httpx.Response(200, json={"data": {"items": [{"id": "1"}], "count": 2}})
+
+    with pytest.raises(N8nError, match="truncated"):
+        make_client(handler).list_users()
+
+
+def test_invite_without_token_raises_n8n_error():
+    def handler(request):
+        return httpx.Response(200, json={"data": [{"user": {"id": "u1"}, "error": ""}]})
+
+    with pytest.raises(N8nError, match="token"):
+        make_client(handler).invite("s@lab.local")
+
+
+def test_non_json_success_raises_n8n_error_and_empty_body_is_none():
+    bodies = iter([httpx.Response(200, text="<html>"), httpx.Response(200, content=b"")])
+
+    def handler(request):
+        return next(bodies)
+
+    client = make_client(handler)
+    with pytest.raises(N8nError, match="JSON"):
+        client.list_credentials()
+    assert client.list_credentials() is None

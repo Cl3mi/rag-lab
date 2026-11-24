@@ -18,3 +18,14 @@ def test_is_ready_checks_collections_with_key():
 
     assert QdrantClient("http://q", "qk", transport=httpx.MockTransport(handler)).is_ready() is True
     assert QdrantClient("http://q", "bad", transport=httpx.MockTransport(handler)).is_ready() is False
+
+
+def test_delete_collection_raises_qdrant_error():
+    import pytest
+    from lab.qdrant import QdrantError
+
+    def handler(request):
+        return httpx.Response(500, json={})
+
+    with pytest.raises(QdrantError):
+        QdrantClient("http://q", "qk", transport=httpx.MockTransport(handler)).delete_collection("x")
