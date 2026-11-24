@@ -33,7 +33,7 @@ when it is changed. No black boxes (no n8n "AI Agent" hiding retrieval).
 The work splits into three sub-projects, implemented in this order:
 
 1. **Infrastructure:** the Docker stack, provisioning, access, diagnostics.
-2. **Document corpus:** 5 + 1 German documents for the fictional company.
+2. **Document corpus:** 5 German files (4 PDFs + 1 Excel) for the fictional MCIT Consulting GmbH, plus the golden set.
 3. **RAG workflows:** the n8n workflows with sticky notes and module slots, tested against the corpus.
 
 ## 2. Infrastructure
@@ -128,30 +128,15 @@ duration per step, to confirm the GPUs and uni API keep up with the full class.
 
 ## 3. Document corpus
 
-Fictional company **Alpen Logistik GmbH**. Documents are in **German**. Each is a PDF with body text,
-headings, lists, 1–2 tables and one graphic (graphics are not indexed).
+**Superseded by `2026-11-24-document-corpus-design.md`.** Summary: fictional **MCIT Consulting GmbH**
+wants an "internal brain" over its knowledge base. Five German files in `lab/docs/`: four PDFs and one
+Excel file across four domains (HR, travel expenses, IT, project lessons learned). One PDF is an old
+version of another. Each file carries one real-world problem: boilerplate, tables (list in a cell, empty
+cells), an outdated near-duplicate, a PDF from a different generator (hard line breaks, hyphenation),
+and Excel structure. A 9-question golden set (`corpus/golden-set.yaml`) drives the evaluation in §4/§5.
 
-| # | Document | Built-in problem | Module |
-|---|---|---|---|
-| 1 | Reiserichtlinie v1 (travel policy) | Per-diem table; the approval rule "trips above €500 need department-head approval" exists **only** in a flowchart graphic | 1, 5 |
-| 2 | Leistungs- und Preiskatalog (service and price catalogue) | Tariff table with merged headers that breaks under simple extraction; aggregation/comparison questions | 1, 4 |
-| 3 | Onboarding-Handbuch (onboarding handbook) | Header/footer and confidentiality notice on every page; inconsistent terminology (Mitarbeiter / Mitarbeitende / Kolleg:innen) | 2 |
-| 4 | IT-Sicherheitsrichtlinie 2021 (IT security policy) | Outdated: references a replaced system, no successor document | 3 |
-| 5 | Quartalsbericht Q3 (Q3 report) | KPI table (aggregation); trend only visible in a chart | 4, 1 |
-| 6 | Reiserichtlinie v2 (held back) | Changed per-diem rates and threshold; copied into `/lab/docs` during the lecture | 5 |
-
-Cross-cutting traps:
-- An identical "Über uns" paragraph in all five documents (duplicates crowd top-k; module 2).
-- A deliberate **coverage gap**: no information on holiday entitlement ("Urlaubsanspruch"). A naive
-  setup hallucinates an answer (module 3).
-
-**Source format:** Markdown + SVG graphics in the repo, rendered to PDF by a script (with running
-headers/footers) so content stays editable and reproducible. Output goes to `lab/docs/`; doc 6 goes to
-`lab/docs-later/`.
-
-**Answer key:** for each module, 2–3 German test questions, each with (a) the correct answer and
-(b) the expected wrong answer from the naive setup. It doubles as the instructor's lecture guide and as
-the acceptance test in §5.
+The module structure, §4 and §5 below still describe the original plan and are revised in
+sub-project 3.
 
 ## 4. RAG workflows (per account)
 
