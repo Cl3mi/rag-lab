@@ -61,16 +61,23 @@ class N8nClient:
         body = {"email": email, "firstName": "Lab", "lastName": "Instructor", "password": password}
         self._call("POST", "/rest/owner/setup", json=body)
 
-    def login(self, email: str, password: str) -> None:
-        # n8n allows 5 logins per minute per email; wait out a 429 instead of failing.
+    def _call_waiting_out_429(self, default_wait: int, method: str, path: str, **kwargs):
+        """n8n rate-limits some routes; wait for the Retry-After it sends instead of failing (3 tries)."""
         for attempt in range(3):
             try:
-                self._call("POST", "/rest/login", json={"emailOrLdapLoginId": email, "password": password})
-                return
+                return self._call(method, path, **kwargs)
             except N8nError as exc:
                 if exc.status_code != 429 or attempt == 2:
                     raise
-                self._sleep(exc.retry_after or 61)
+                wait = exc.retry_after or default_wait
+                if wait > 10:
+                    print(f"   n8n rate limit on {path} - waiting {wait}s", flush=True)
+                self._sleep(wait)
+
+    def login(self, email: str, password: str) -> None:
+        # n8n allows 5 logins per minute per email.
+        self._call_waiting_out_429(61, "POST", "/rest/login",
+                                   json={"emailOrLdapLoginId": email, "password": password})
 
     def list_users(self) -> list[dict]:
         data = self._call("GET", "/rest/users", params={"take": 100})
@@ -81,7 +88,9 @@ class N8nClient:
         return data["items"]
 
     def invite(self, email: str) -> str:
-        data = self._call("POST", "/rest/invitations", json=[{"email": email, "role": "global:member"}])
+        # n8n allows 10 invitation requests per 5 minutes per IP, so the 11th within 5 minutes has to wait.
+        data = self._call_waiting_out_429(301, "POST", "/rest/invitations",
+                                          json=[{"email": email, "role": "global:member"}])
         result = data[0]
         if result.get("error"):
             raise N8nError(f"Invitation for {email} failed: {result['error']}")

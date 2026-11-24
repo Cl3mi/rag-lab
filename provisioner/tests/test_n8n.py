@@ -146,6 +146,26 @@ def test_login_gives_up_after_two_retries_and_default_wait():
     assert sleeps == [61, 61]
 
 
+def test_invite_waits_out_429_with_retry_after():
+    # n8n 2.48.8: POST /rest/invitations allows 10 requests per 5 minutes per IP.
+    url = "http://localhost:5678/signup?token=tok"
+    answers = iter([httpx.Response(429, headers={"retry-after": "120"}),
+                    httpx.Response(200, json={"data": [{"user": {"id": "u1", "inviteAcceptUrl": url}, "error": ""}]})])
+    sleeps = []
+    client = N8nClient("http://n8n", transport=httpx.MockTransport(lambda r: next(answers)), sleep=sleeps.append)
+    assert client.invite("s@lab.local") == "tok"
+    assert sleeps == [120]
+
+
+def test_invite_default_wait_covers_the_five_minute_window():
+    sleeps = []
+    client = N8nClient("http://n8n", transport=httpx.MockTransport(lambda r: httpx.Response(429)), sleep=sleeps.append)
+    with pytest.raises(N8nError) as exc:
+        client.invite("s@lab.local")
+    assert exc.value.status_code == 429
+    assert sleeps == [301, 301]
+
+
 def test_login_wrong_password_has_status_401():
     client = make_client(lambda r: httpx.Response(401, text="nope"))
     with pytest.raises(N8nError) as exc:
