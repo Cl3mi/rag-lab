@@ -4,11 +4,14 @@ from pathlib import Path
 
 import pytest
 
-from lab.templates import load_code, load_templates, render
+from lab.templates import load_code, load_golden_set, load_templates, render
 
 ROOT = Path(__file__).resolve().parents[2] / "workflows"
 if not ROOT.exists():  # inside the container, workflows/ is mounted at /workflows
     ROOT = Path("/workflows")
+GOLDEN = ROOT.parent / "corpus" / "golden-set.yaml"
+if not GOLDEN.exists():  # inside the container, the golden set is mounted at /golden-set.yaml
+    GOLDEN = Path("/golden-set.yaml")
 
 VALUES = {"__LAB_AI_CRED_ID__": "c1", "__VECTOR_DB_CRED_ID__": "c2", "__COLLECTION__": "student03",
           "__ACCOUNT__": "student03", "__LITELLM_URL__": "http://litellm:4000", "__QDRANT_URL__": "http://qdrant:6333",
@@ -122,3 +125,52 @@ def test_results_page_reads_the_runs_table_and_survives_an_empty_table():
     read = nodes("05 Results")["Read runs"]
     assert read["parameters"]["dataTableId"]["value"] == "t1"
     assert read["alwaysOutputData"] is True
+
+
+def evaluate_nodes():
+    golden = json.dumps(load_golden_set(GOLDEN), ensure_ascii=False)
+    values = {**VALUES, **load_code(ROOT), "__GOLDEN_SET__": golden}
+    (wf,) = [w for w in (render(text, values) for _, text in load_templates(ROOT)) if w["name"] == "04 Evaluate"]
+    return wf, {n["name"]: n for n in wf["nodes"]}
+
+
+def test_evaluate_calls_the_chat_workflow_once_per_question_and_waits():
+    params = evaluate_nodes()[1]["Call Chat"]["parameters"]
+    assert params["workflowId"]["value"] == "w2"
+    assert params["mode"] == "each"
+    assert params["options"].get("waitForSubWorkflow", True) is True
+
+
+def test_evaluate_saves_to_the_runs_table():
+    params = evaluate_nodes()[1]["Save run"]["parameters"]
+    assert params["operation"] == "insert"
+    assert params["dataTableId"]["value"] == "t1"
+    assert params["columns"]["mappingMode"] == "autoMapInputData"
+
+
+def test_evaluate_golden_set_is_rendered_without_instructor_notes():
+    code = evaluate_nodes()[1]["Golden set"]["parameters"]["jsCode"]
+    for qid in [f"q0{i}" for i in range(1, 10)]:
+        assert f'"id": "{qid}"' in code
+    assert "Home-Office" in code
+    for field in ("problem", "naive_behaviour", "fixed_behaviour"):
+        assert f'"{field}"' not in code
+
+
+def test_evaluate_uses_the_account_model_and_has_no_fixes():
+    _, n = evaluate_nodes()
+    assert "uni-gpt" in n["Judge"]["parameters"]["jsonBody"]
+    assert not any(x.get("disabled") for x in n.values())
+
+
+def test_evaluate_wiring_order():
+    conns = evaluate_nodes()[0]["connections"]
+    follows = lambda a: [(c["node"], c["index"]) for out in conns[a]["main"] for c in out]
+    assert follows("Golden set") == [("Call Chat", 0), ("Add question", 1)]
+    assert follows("Call Chat") == [("Add question", 0)]
+    chain = ["Start", "Run label", "Golden set"]
+    chain2 = ["Add question", "Score question", "Judge request", "Judge", "Summarise run", "Save run"]
+    for seq in (chain, chain2):
+        for a, b in zip(seq, seq[1:]):
+            assert follows(a)[0] == (b, 0)
+    assert len(follows("Judge")) == 1  # no merge before "Summarise run": it reads "Score question" by position
