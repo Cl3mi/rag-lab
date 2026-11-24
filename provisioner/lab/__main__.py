@@ -1,0 +1,86 @@
+"""CLI: python -m lab <setup|reset|check|access|handouts|revoke-keys>."""
+import argparse
+import sys
+from pathlib import Path
+
+import httpx
+
+from .access import terminal_qr, write_png
+from .accounts import ACCOUNT_NAMES, AccountStore
+from .checks import format_results, run_checks, run_load
+from .config import Settings
+from .handouts import render_handouts
+from .litellm import LiteLLMClient
+from .n8n import N8nClient
+from .provision import Provisioner
+from .qdrant import QdrantClient
+from .templates import load_templates
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="lab")
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("setup", help="create/repair owner, accounts, keys, credentials, workflows")
+    reset = sub.add_parser("reset", help="restore accounts to their starting state")
+    reset.add_argument("names", nargs="*", help=f"accounts, e.g. student03 (known: {', '.join(ACCOUNT_NAMES)})")
+    reset.add_argument("--all", action="store_true", help="reset every account")
+    check = sub.add_parser("check", help="check services and every account")
+    check.add_argument("--load", action="store_true", help="also run 10 parallel embed+chat requests")
+    access = sub.add_parser("access", help="print QR code for the lab URL")
+    access.add_argument("--url", required=True)
+    access.add_argument("--png", help="also write a PNG to this path")
+    sub.add_parser("handouts", help="write printable access cards to the state dir")
+    sub.add_parser("revoke-keys", help="delete all student LiteLLM keys")
+    return parser
+
+
+def _http_get(url: str) -> tuple[int, str]:
+    response = httpx.get(url, timeout=30)
+    return response.status_code, response.text
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    if args.command == "access":  # needs no services and no secrets
+        print(terminal_qr(args.url))
+        print(f"  {args.url}\n")
+        if args.png:
+            write_png(args.url, Path(args.png))
+        return 0
+
+    settings = Settings.from_env()
+    store = AccountStore.load(Path(settings.state_dir) / "accounts.json", settings.email_domain)
+    n8n_factory = lambda: N8nClient(settings.n8n_url)
+    litellm = LiteLLMClient(settings.litellm_url, settings.litellm_master_key)
+    qdrant = QdrantClient(settings.qdrant_url, settings.qdrant_api_key)
+
+    if args.command == "handouts":
+        path = Path(settings.state_dir) / "handouts.html"
+        path.write_text(render_handouts(settings.public_url, store.accounts()))
+        print(f"Wrote {path} - open it in a browser and print.")
+        return 0
+
+    if args.command == "check":
+        results = run_checks(settings, store, n8n_factory, litellm, qdrant, _http_get)
+        if args.load:
+            results += run_load(settings, store, litellm)
+        print(format_results(results))
+        return 0 if all(r.ok for r in results) else 1
+
+    provisioner = Provisioner(settings, store, n8n_factory, litellm, qdrant,
+                              load_templates(Path(settings.workflows_dir)))
+    if args.command == "setup":
+        provisioner.setup()
+    elif args.command == "reset":
+        names = ACCOUNT_NAMES if args.all else args.names
+        if not names:
+            print("Name the accounts to reset (e.g. student03) or pass --all.", file=sys.stderr)
+            return 2
+        provisioner.reset(names)
+    elif args.command == "revoke-keys":
+        provisioner.revoke_keys()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
