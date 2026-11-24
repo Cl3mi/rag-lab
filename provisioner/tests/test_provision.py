@@ -321,7 +321,10 @@ def test_setup_twice_keeps_table_and_workflows(env):
     prov.setup()
     email = store.get("student03").email
     tables, wfs = dict(server.tables[email]), dict(server.workflows[email])
+    activations = list(server.activations)
+    assert activations
     prov.setup()
+    assert server.activations == activations
     assert server.tables[email] == tables and server.workflows[email].keys() == wfs.keys()
 
 

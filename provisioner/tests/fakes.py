@@ -20,6 +20,7 @@ class FakeN8nServer:
         self.deleted = []  # ("workflow" | "credential" | "user" | "table", id)
         self.tables = {}  # email -> {id: {"name", "columns"}}
         self.active = set()  # published workflow ids
+        self.activations = []  # workflow ids, one entry per activate call
 
     def client(self):
         return FakeN8nClient(self)
@@ -124,6 +125,7 @@ class FakeN8nClient:
     def activate_workflow(self, wid, version_id):
         assert version_id == f"v-{wid}"
         self.s.active.add(wid)
+        self.s.activations.append(wid)
 
 
 class FakeLiteLLM:

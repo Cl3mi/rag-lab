@@ -7,7 +7,7 @@ from pathlib import Path
 import httpx
 
 from .access import terminal_qr, write_png
-from .accounts import ACCOUNT_NAMES, CHECK_ACCOUNT, AccountStore
+from .accounts import ACCOUNT_NAMES, ALL_ACCOUNTS, AccountStore
 from .checks import format_results, run_checks, run_load
 from .config import Settings
 from .handouts import render_handouts
@@ -61,9 +61,10 @@ def main(argv: list[str] | None = None) -> int:
         if not args.all and not args.names:
             print("Name the accounts to reset (e.g. student03) or pass --all.", file=sys.stderr)
             return 2
-        unknown = [name for name in args.names if name not in ACCOUNT_NAMES + [CHECK_ACCOUNT]]
+        unknown = [name for name in args.names if name not in ALL_ACCOUNTS]
         if unknown:
-            print(f"Unknown account(s): {', '.join(unknown)}. Known: {', '.join(ACCOUNT_NAMES + [CHECK_ACCOUNT])}", file=sys.stderr)
+            print(f"Unknown account(s): {', '.join(unknown)}. Known: {', '.join(ALL_ACCOUNTS)}",
+                  file=sys.stderr)
             return 2
 
     settings = Settings.from_env()
@@ -87,7 +88,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if all(r.ok for r in results) else 1
 
     if args.command == "rag-run":
-        if args.account not in ACCOUNT_NAMES + [CHECK_ACCOUNT]:
+        if args.account not in ALL_ACCOUNTS:
             print(f"Unknown account {args.account}", file=sys.stderr)
             return 2
         acc = store.get(args.account)

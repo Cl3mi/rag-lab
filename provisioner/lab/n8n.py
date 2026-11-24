@@ -131,7 +131,16 @@ class N8nClient:
     def delete_workflow(self, workflow_id: str, archived: bool = False) -> None:
         if not archived:
             self._call("POST", f"/rest/workflows/{workflow_id}/archive")
-        self._call("DELETE", f"/rest/workflows/{workflow_id}")
+        # Archiving a published workflow succeeds, but n8n deactivates it asynchronously (~1 s);
+        # a DELETE in that window answers 409.
+        for attempt in range(10):
+            try:
+                self._call("DELETE", f"/rest/workflows/{workflow_id}")
+                return
+            except N8nError as exc:
+                if exc.status_code != 409 or attempt == 9:
+                    raise
+                self._sleep(1)
 
     def get_workflow(self, workflow_id: str) -> dict:
         return self._call("GET", f"/rest/workflows/{workflow_id}")
@@ -169,4 +178,16 @@ class N8nClient:
         self._call("DELETE", f"/rest/projects/{project_id}/data-tables/{table_id}")
 
     def list_data_table_rows(self, project_id: str, table_id: str) -> list[dict]:
-        return self._call("GET", f"/rest/projects/{project_id}/data-tables/{table_id}/rows")["data"]
+        """All rows, newest `run_at` first.
+
+        The rows endpoint takes take (default 10, max 250), skip and sortBy=<column>:<asc|desc>;
+        it answers {"count": total, "data": [...]}. We sort by run_at desc and page with take/skip
+        until `count` rows are read (NULL ordering is database-specific, so we do not stop at one page).
+        """
+        path = f"/rest/projects/{project_id}/data-tables/{table_id}/rows"
+        rows: list[dict] = []
+        while True:
+            page = self._call("GET", path, params={"take": 250, "skip": len(rows), "sortBy": "run_at:desc"})
+            rows.extend(page["data"])
+            if not page["data"] or len(rows) >= page["count"]:
+                return rows

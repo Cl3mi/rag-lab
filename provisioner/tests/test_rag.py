@@ -46,3 +46,32 @@ def test_run_waits_and_reports_errors():
     assert rag.run(Session(["running", "success"]), "01 Index documents", sleep=lambda s: None) == "E1"
     with pytest.raises(rag.RagError, match="Search: boom"):
         rag.run(Session(["error"]), "01 Index documents", sleep=lambda s: None)
+
+
+class RunsSession:
+    def __init__(self, rows):
+        self.rows = rows
+
+    def personal_project_id(self):
+        return "P"
+
+    def list_data_tables(self, project):
+        return [{"id": "T", "name": rag.TABLE_RUNS}]
+
+    def list_data_table_rows(self, project, table):
+        return self.rows
+
+
+def test_latest_run_picks_newest_skips_null_and_parses_details():
+    rows = [{"run_at": "2026-01-01T10:00:00Z", "details": '{"a": 1}'},
+            {"run_at": None, "details": "{}"},
+            {"run_at": "2026-01-02T10:00:00Z", "details": '{"a": 2}'},
+            {"details": "{}"}]
+    result = rag.latest_run(RunsSession(rows))
+    assert result["details"] == {"a": 2} and result["run_at"].startswith("2026-01-02")
+
+
+@pytest.mark.parametrize("rows", [[], [{"run_at": None, "details": "{}"}]])
+def test_latest_run_raises_without_a_dated_run(rows):
+    with pytest.raises(rag.RagError, match="no evaluation run saved"):
+        rag.latest_run(RunsSession(rows))

@@ -66,7 +66,7 @@ def latest_run(session) -> dict:
     table = next((t for t in session.list_data_tables(project) if t["name"] == TABLE_RUNS), None)
     if table is None:
         raise RagError(f'data table "{TABLE_RUNS}" missing')
-    rows = session.list_data_table_rows(project, table["id"])
+    rows = [r for r in session.list_data_table_rows(project, table["id"]) if r.get("run_at")]
     if not rows:
         raise RagError("no evaluation run saved")
     run_ = max(rows, key=lambda r: str(r["run_at"]))

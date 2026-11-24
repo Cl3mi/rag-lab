@@ -247,3 +247,56 @@ def test_workflow_update_activate_run_and_execution():
     assert calls[1] == ("PATCH", "/rest/workflows/W1", {"nodes": [1], "connections": {}, "versionId": "v1"})
     assert calls[2] == ("POST", "/rest/workflows/W1/activate", {"versionId": "v2"})
     assert calls[3] == ("POST", "/rest/workflows/W1/run", {"triggerToStartFrom": {"name": "Start"}})
+
+
+def test_delete_workflow_retries_409_after_archiving():
+    calls, sleeps = [], []
+
+    def handler(request):
+        calls.append((request.method, request.url.path))
+        if request.method == "DELETE" and calls.count(("DELETE", request.url.path)) <= 2:
+            return httpx.Response(409, json={"message": "still active"})
+        return httpx.Response(200, json={"data": True})
+
+    client = N8nClient("http://n8n", transport=httpx.MockTransport(handler), sleep=sleeps.append)
+    client.delete_workflow("W1")
+    assert [m for m, _ in calls] == ["POST", "DELETE", "DELETE", "DELETE"]
+    assert sleeps == [1, 1]
+
+
+def test_delete_workflow_gives_up_after_10_conflicts():
+    deletes, sleeps = [], []
+
+    def handler(request):
+        if request.method == "DELETE":
+            deletes.append(1)
+            return httpx.Response(409, json={"message": "still active"})
+        return httpx.Response(200, json={"data": True})
+
+    client = N8nClient("http://n8n", transport=httpx.MockTransport(handler), sleep=sleeps.append)
+    with pytest.raises(N8nError) as exc:
+        client.delete_workflow("W1")
+    assert exc.value.status_code == 409
+    assert len(deletes) == 10 and len(sleeps) == 9
+
+
+def test_list_data_table_rows_pages_sorted_newest_first_until_count():
+    queries = []
+
+    def handler(request):
+        queries.append(dict(request.url.params))
+        skip = int(request.url.params["skip"])
+        rows = [{"id": i} for i in range(skip, min(skip + 250, 300))]
+        return httpx.Response(200, json={"data": {"count": 300, "data": rows}})
+
+    rows = make_client(handler).list_data_table_rows("P", "T")
+    assert len(rows) == 300
+    assert queries == [{"take": "250", "skip": "0", "sortBy": "run_at:desc"},
+                       {"take": "250", "skip": "250", "sortBy": "run_at:desc"}]
+
+
+def test_list_data_table_rows_stops_on_empty_page():
+    def handler(request):
+        return httpx.Response(200, json={"data": {"count": 5, "data": []}})
+
+    assert make_client(handler).list_data_table_rows("P", "T") == []

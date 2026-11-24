@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 from typing import Mapping
 
-from .accounts import ACCOUNT_NAMES, CHECK_ACCOUNT
+from .accounts import ALL_ACCOUNTS
 
 
 class ConfigError(RuntimeError):
@@ -61,7 +61,7 @@ class Settings:
 
         email_domain = optional("LAB_EMAIL_DOMAIN", "lab.local").lower()
         owner_email = required("LAB_OWNER_EMAIL")
-        if owner_email.lower() in {f"{name}@{email_domain}" for name in ACCOUNT_NAMES + [CHECK_ACCOUNT]}:
+        if owner_email.lower() in {f"{name}@{email_domain}" for name in ALL_ACCOUNTS}:
             raise ConfigError(f"LAB_OWNER_EMAIL ({owner_email}) collides with a lab account address")
 
         return cls(
