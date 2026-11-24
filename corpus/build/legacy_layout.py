@@ -4,6 +4,8 @@ from typing import Callable
 Measure = Callable[[str], float]
 Hyphenate = Callable[[str], list[tuple[str, str]]]  # longest split first
 
+# A "~" marks a preferred split. It is honoured only where it lands naturally: the whole word does not
+# fit, "prefix-" does, and that line is at least MIN_FILL_TO_JUSTIFY full. Otherwise it is ignored.
 FORCED = "~"
 MIN_FILL_TO_JUSTIFY = 0.75
 
@@ -26,12 +28,13 @@ def layout_paragraph(text: str, max_width: float, measure: Measure, hyphenate: H
             prefix, _, rest = word.partition(FORCED)
             if not prefix or not rest or FORCED in rest:
                 raise ValueError(f"malformed forced split in word {word!r}: need exactly one '~' between two non-empty parts")
-            if current and width(current + [prefix + "-"]) > max_width:
+            word = prefix + rest
+            line = current + [prefix + "-"]
+            if current and width(current + [word]) > max_width >= width(line) >= MIN_FILL_TO_JUSTIFY * max_width:
+                current = line
                 flush(True)
-            current.append(prefix + "-")
-            flush(width(current) >= MIN_FILL_TO_JUSTIFY * max_width)
-            current = [rest.replace(FORCED, "")]
-            continue
+                current = [rest]
+                continue
         if not current or width(current + [word]) <= max_width:
             current.append(word)
             continue

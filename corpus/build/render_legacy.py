@@ -17,6 +17,10 @@ FONT, BOLD = "Helvetica", "Helvetica-Bold"
 SIZE, LEADING = 10, 13.5
 
 
+def measure(text: str) -> float:
+    return stringWidth(text, FONT, SIZE)
+
+
 def parse_blocks(source: str) -> list[tuple[str, str]]:
     blocks = []
     for raw in source.strip().split("\n\n"):
@@ -37,9 +41,6 @@ def render_legacy_pdf(source: str, out_path: Path, *, running_head: str, title: 
 
     def hyphenate(word: str) -> list[tuple[str, str]]:
         return [(a, b) for a, b in dic.iterate(word) if b[:1].islower()]
-
-    def measure(text: str) -> float:
-        return stringWidth(text, FONT, SIZE)
 
     c = canvas.Canvas(str(out_path), pagesize=A4, invariant=1)
     c.setTitle(title)

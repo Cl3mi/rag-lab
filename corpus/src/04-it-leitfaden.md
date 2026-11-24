@@ -14,7 +14,7 @@ Die interne IT betreut die Arbeitsplätze an beiden Standorten, die zentralen An
 
 ## Passwörter und Anmeldung
 
-Für alle Firmenkonten gilt: Pass~wörter müssen mindestens 14 Zeichen lang sein. Verwenden Sie am besten eine Passphrase aus mehreren Wörtern, die für andere nicht zu erraten ist. Firmenpasswörter dürfen nicht für private Dienste verwendet und niemals weitergegeben werden, auch nicht an die interne IT. Die IT wird Sie nie per Telefon oder Nachricht nach Ihrem Passwort fragen.
+Für alle Firmenkonten, auch für Testzugänge und für die Konten in den Kundensystemen, gilt: Pass~wörter müssen mindestens 14 Zeichen lang sein. Verwenden Sie am besten eine Passphrase aus mehreren Wörtern, die für andere nicht zu erraten ist. Firmenpasswörter dürfen nicht für private Dienste verwendet und niemals weitergegeben werden, auch nicht an die interne IT. Die IT wird Sie nie per Telefon oder Nachricht nach Ihrem Passwort fragen. Haben Sie den Verdacht, dass ein Dritter Ihre Pass~wörter kennt, ändern Sie diese sofort und informieren Sie die interne IT.
 
 Für die Anmeldung an allen Clouddiensten ist die Mehrfaktorauthentifizierung verpflichtend. Als zweiter Faktor dient die Authentifizierungsanwendung auf Ihrem Firmenhandy. Geht das Firmenhandy verloren, melden Sie dies bitte sofort, damit der zweite Faktor gesperrt werden kann. Zur Verwaltung Ihrer Zugangsdaten steht ein zentraler Passwortmanager zur Verfügung, den Sie für alle beruflichen Zugänge nutzen sollen.
 
@@ -32,6 +32,6 @@ Projektdaten werden ausschließlich in den freigegebenen Projekträumen abgelegt
 
 ## Support
 
-Während der Bürozeiten (Montag bis Freitag, 8:00 bis 17:00 Uhr) erreichen Sie den Support der internen IT über das Ticket~portal im Intranet. Bitte beschreiben Sie Ihr Anliegen dort möglichst genau und geben Sie an, ob Termine mit Kundinnen und Kunden betroffen sind. Einfache Anfragen werden in der Regel am selben Arbeitstag bearbeitet.
+Während der Bürozeiten (Mo–Fr, 8:00 bis 17:00 Uhr) melden Sie bitte Ihr Anliegen über das Ticket~portal im Intranet. Bitte beschreiben Sie Ihr Anliegen dort möglichst genau und geben Sie an, ob Termine mit Kundinnen und Kunden betroffen sind. Einfache Anfragen werden in der Regel am selben Arbeitstag bearbeitet.
 
-Außerhalb der Bürozeiten ist für dringende Störungen die Bereitschafts~hotline unter +43 512 0000 99 erreichbar. Dringend ist eine Störung dann, wenn Sie ohne Lösung nicht weiterarbeiten können und ein Kundentermin oder eine Frist gefährdet ist. Alle anderen Anliegen erfassen Sie bitte am nächsten Arbeitstag im Ticketportal.
+Außerhalb der Bürozeiten ist für dringende technische Störungen ausschließlich die Bereitschafts~hotline unter +43 512 0000 99 erreichbar. Dringend ist eine Störung dann, wenn Sie ohne Lösung nicht weiterarbeiten können und ein Kundentermin oder eine Frist gefährdet ist. Alle anderen Anliegen erfassen Sie bitte am nächsten Arbeitstag im Ticket~portal. Die Bereitschafts~hotline ist kein Ersatz für das Ticket~portal: Auch nach einem Anruf legt die Bereitschaft ein Ticket an, damit die Lösung dokumentiert ist.

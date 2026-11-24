@@ -12,20 +12,50 @@ def test_greedy_fill_and_last_line_not_justified():
     assert lines == [("aa bb", True), ("cc dd", False)]
 
 
-def test_forced_split_ends_the_line():
+def test_forced_split_honoured_where_it_lands_naturally():
+    # "aaaaaaaaaaaaaaa Passwörter" (26) does not fit, "aaaaaaaaaaaaaaa Pass-" (21) fills the line
+    lines = layout_paragraph("aaaaaaaaaaaaaaa Pass~wörter yy", 21, len, no_hyphenation)
+    assert lines == [("aaaaaaaaaaaaaaa Pass-", True), ("wörter yy", False)]
+
+
+def test_forced_split_honoured_at_exactly_three_quarters_full():
+    # "abcdefgh Pass-" is 14 of 18 (78 %); "abcdefgh Passwörter" (19) does not fit
+    lines = layout_paragraph("abcdefgh Pass~wörter", 18, len, no_hyphenation)
+    assert lines[0] == ("abcdefgh Pass-", True)
+
+
+def test_forced_split_dropped_when_word_fits():
     lines = layout_paragraph("xx Pass~wörter yy", 20, len, no_hyphenation)
-    assert lines[0][0] == "xx Pass-"
-    assert lines[1][0].startswith("wörter")
+    assert lines == [("xx Passwörter yy", False)]
 
 
-def test_forced_split_moves_to_next_line_when_prefix_does_not_fit():
+def test_forced_split_dropped_when_line_would_be_short():
+    # "ab Pass-" is 8 of 12 (67 %): the ~ is ignored and the word moves on unsplit
+    lines = layout_paragraph("ab Pass~wörter", 12, len, no_hyphenation)
+    assert lines == [("ab", True), ("Passwörter", False)]
+
+
+def test_forced_split_dropped_when_prefix_does_not_fit():
     lines = layout_paragraph("aaaa Pass~wörter", 6, len, no_hyphenation)
-    assert [t for t, _ in lines] == ["aaaa", "Pass-", "wörter"]
+    assert lines == [("aaaa", True), ("Passwörter", False)]
 
 
-def test_short_forced_line_is_not_justified():
-    lines = layout_paragraph("Pass~wörter und mehr", 20, len, no_hyphenation)
-    assert lines[0] == ("Pass-", False)
+def test_dropped_forced_split_falls_back_to_normal_hyphenation():
+    seen = []
+
+    def hyph(word):
+        seen.append(word)
+        return [("Passwör", "ter"), ("Pass", "wörter")] if word == "Passwörter" else []
+
+    lines = layout_paragraph("ab Pass~wörter", 12, len, hyph)
+    assert lines == [("ab Passwör-", True), ("ter", False)]
+    assert seen == ["Passwörter"]
+
+
+def test_forced_split_on_an_empty_line_is_never_honoured():
+    # "Pass-" alone would be 5 of 6, but a line holding only the prefix is not a natural break
+    lines = layout_paragraph("Pass~wörter", 6, len, no_hyphenation)
+    assert lines == [("Passwörter", False)]
 
 
 def test_hyphenates_long_word_at_longest_fitting_split():

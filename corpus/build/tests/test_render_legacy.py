@@ -1,6 +1,7 @@
 from pypdf import PdfReader
 
-from render_legacy import PRODUCER, render_legacy_pdf
+from legacy_layout import layout_paragraph
+from render_legacy import BODY_W, PRODUCER, measure, render_legacy_pdf
 
 SOURCE = """# Titel
 
@@ -21,7 +22,13 @@ def test_renders_pages_with_running_head_page_numbers_and_producer(tmp_path):
 
 
 def test_forced_split_is_visible_in_extracted_text(tmp_path):
-    out = render_legacy_pdf(SOURCE, tmp_path / "x.pdf", running_head="K", title="T")
+    def lands(n: int) -> bool:
+        para = " ".join(["Wort"] * n) + " Pass~wörter Satz"
+        return any(line.endswith("Pass-") for line, _ in layout_paragraph(para, BODY_W, measure, lambda w: []))
+
+    n = next(n for n in range(1, 200) if lands(n))
+    source = "# T\n\n" + " ".join(["Wort"] * n) + " Pass~wörter Satz"
+    out = render_legacy_pdf(source, tmp_path / "x.pdf", running_head="K", title="T")
     text = "\n".join(p.extract_text() for p in PdfReader(out).pages)
     assert "Pass-\nwörter" in text
 
