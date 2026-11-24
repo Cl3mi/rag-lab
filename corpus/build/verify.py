@@ -92,6 +92,21 @@ def check_legacy(text: str, producer: str | None) -> list[Result]:
     ]
 
 
+def has_paragraph_split(text: str, word: str) -> bool:
+    return any(re.search(re.escape(word[:i]) + r"-[ \t]*\n[ \t]*\n\s*" + re.escape(word[i:]), text)
+               for i in range(2, len(word) - 1))
+
+
+def check_legacy_docling(md: str) -> list[Result]:
+    fixed = fix_format(md)
+    broken = [w for w in SPLIT_WORDS if has_paragraph_split(md, w)]
+    missing = [w for w in SPLIT_WORDS if w not in fixed]
+    return [
+        Result("#4 no split read as a paragraph end (docling)", not broken, str(broken)),
+        Result("#4 format fix restores the words (docling)", not missing, str(missing)),
+    ]
+
+
 def check_no_hyphen_artefacts(name: str, text: str) -> list[Result]:
     found = HYPHEN_ARTEFACT.findall(text)
     return [Result(f"{name}: no hyphenation artefacts (simple)", not found, str(found[:3]))]
@@ -134,7 +149,35 @@ def check_golden(entries: list[dict], texts: dict[str, str], handbook_md: str) -
     return results
 
 
+PDFS = ("Mitarbeiterhandbuch.pdf", "Reisekosten-Richtlinie_2025.pdf", "Reisekosten-Richtlinie_2023.pdf",
+        "IT-Leitfaden.pdf")
+WORKBOOK = "Projekt-Wissensdatenbank.xlsx"
+
+
+def check_inputs(out: Path) -> list[Result]:
+    """One FAIL per missing or unusable input, so a broken extraction never ends in a traceback."""
+    results = []
+    for path in [out / "extract" / f"{pdf}.{kind}.json" for pdf in PDFS for kind in ("simple", "docling")]:
+        if not path.is_file():
+            results.append(Result(f"input {path.name}", False, "missing"))
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError as e:
+            results.append(Result(f"input {path.name}", False, f"not valid JSON: {e}"))
+            continue
+        if path.name.endswith(".docling.json") and data.get("status") != "success":
+            results.append(Result(f"input {path.name}", False,
+                                  f"Docling status {data.get('status')!r}, errors {data.get('errors')}"))
+    if not (out / WORKBOOK).is_file():
+        results.append(Result(f"input {WORKBOOK}", False, "missing"))
+    return results
+
+
 def run(out: Path, golden: Path, ueber_uns_path: Path) -> list[Result]:
+    problems = check_inputs(out)
+    if problems:
+        return problems
     extract = out / "extract"
 
     def simple(name: str) -> dict:
@@ -147,15 +190,15 @@ def run(out: Path, golden: Path, ueber_uns_path: Path) -> list[Result]:
         return "\n\n".join(simple(name)["pages"])
 
     ueber_uns = ueber_uns_path.read_text(encoding="utf-8").strip()
-    handbook, new, old, it = ("Mitarbeiterhandbuch.pdf", "Reisekosten-Richtlinie_2025.pdf",
-                              "Reisekosten-Richtlinie_2023.pdf", "IT-Leitfaden.pdf")
-    workbook = out / "Projekt-Wissensdatenbank.xlsx"
+    handbook, new, old, it = PDFS
+    workbook = out / WORKBOOK
 
     results = check_handbook(simple(handbook)["pages"])
     results += check_travel_simple(simple_text(new))
     results += check_travel_docling(docling(new))
     results += check_travel_old(docling(old))
     results += check_legacy(simple_text(it), simple(it)["producer"])
+    results += check_legacy_docling(docling(it))
     for name in (handbook, new, old):
         results += check_no_hyphen_artefacts(name, simple_text(name))
         results += check_ueber_uns(name, simple_text(name), ueber_uns)

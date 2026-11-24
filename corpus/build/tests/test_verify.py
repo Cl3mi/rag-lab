@@ -1,7 +1,9 @@
+import json
+
 from verify import (
-    DISCLAIMER, HANDBOOK_HEADER, check_golden, check_handbook, check_legacy,
+    DISCLAIMER, HANDBOOK_HEADER, check_golden, check_handbook, check_legacy, check_legacy_docling,
     check_no_hyphen_artefacts, check_travel_docling, check_travel_old,
-    check_travel_simple, check_ueber_uns, has_split, md_table_rows, squash,
+    check_travel_simple, check_ueber_uns, has_split, md_table_rows, run, squash,
 )
 
 PAGE = f"{HANDBOOK_HEADER}\nText\n{DISCLAIMER[:40]}\n{DISCLAIMER[40:]}\nSeite 1 von 2"
@@ -68,6 +70,16 @@ def test_legacy():
     assert not ok(check_legacy("Passwörter Ticketportal Bereitschaftshotline", "WikiPro 4.2 PDF Export"))
 
 
+def test_legacy_docling():
+    joined = "die Pass-\nwörter und das Ticketportal sowie die Bereitschaftshotline"
+    assert ok(check_legacy_docling(joined))
+    assert ok(check_legacy_docling("Passwörter, Ticketportal, Bereitschaftshotline"))
+    # a forced break read as a paragraph end cannot be repaired by the format fix
+    assert not ok(check_legacy_docling(joined.replace("Pass-\nwörter", "Pass-\n\nwörter")))
+    assert not ok(check_legacy_docling(joined.replace("Ticketportal", "Ticket-\n \nportal")))
+    assert not ok(check_legacy_docling("Passwörter und das Ticketportal"))
+
+
 def test_no_hyphen_artefacts():
     assert ok(check_no_hyphen_artefacts("x.pdf", "per E-\nMail und ERP-\nund"))
     assert not ok(check_no_hyphen_artefacts("x.pdf", "Krankenstands-\ntage"))
@@ -88,3 +100,18 @@ def test_golden():
     assert not ok(check_golden(entries, {"a.pdf": "nichts"}, handbook))
     assert not ok(check_golden(entries, {"a.pdf": handbook + " Weiterbildungsbudget"}, handbook))
     assert not ok(check_golden(entries, {"a.pdf": handbook}, handbook.replace("individuell", "500 € pro Jahr")))
+
+
+def test_run_reports_missing_or_failed_extractions_instead_of_crashing(tmp_path):
+    extract = tmp_path / "extract"
+    extract.mkdir()
+    (extract / "IT-Leitfaden.pdf.docling.json").write_text(
+        json.dumps({"status": "failure", "errors": ["boom"], "document": {"md_content": ""}}), encoding="utf-8")
+    (extract / "Mitarbeiterhandbuch.pdf.docling.json").write_text("not json", encoding="utf-8")
+    results = run(tmp_path, tmp_path / "golden.yaml", tmp_path / "ueber-uns.md")
+    failed = {r.name: r.detail for r in results if not r.ok}
+    assert results and all(not r.ok for r in results)
+    assert any("IT-Leitfaden.pdf.docling.json" in n and "failure" in d for n, d in failed.items())
+    assert any("Mitarbeiterhandbuch.pdf.docling.json" in n for n in failed)
+    assert any("Mitarbeiterhandbuch.pdf.simple.json" in n and "missing" in d for n, d in failed.items())
+    assert any("Projekt-Wissensdatenbank.xlsx" in n for n in failed)
