@@ -1,0 +1,50 @@
+"""Line breaking for the 'exported from an old system' PDF: greedy, with syllable hyphenation."""
+from typing import Callable
+
+Measure = Callable[[str], float]
+Hyphenate = Callable[[str], list[tuple[str, str]]]  # longest split first
+
+FORCED = "~"
+MIN_FILL_TO_JUSTIFY = 0.75
+
+
+def layout_paragraph(text: str, max_width: float, measure: Measure, hyphenate: Hyphenate) -> list[tuple[str, bool]]:
+    lines: list[tuple[str, bool]] = []
+    current: list[str] = []
+
+    def width(words: list[str]) -> float:
+        return measure(" ".join(words))
+
+    def flush(justify: bool) -> None:
+        nonlocal current
+        if current:
+            lines.append((" ".join(current), justify))
+        current = []
+
+    for word in text.split():
+        if FORCED in word:
+            prefix, rest = word.split(FORCED, 1)
+            if current and width(current + [prefix + "-"]) > max_width:
+                flush(True)
+            current.append(prefix + "-")
+            flush(width(current) >= MIN_FILL_TO_JUSTIFY * max_width)
+            current = [rest.replace(FORCED, "")]
+            continue
+        if not current or width(current + [word]) <= max_width:
+            current.append(word)
+            continue
+        if "-" not in word:
+            for prefix, rest in hyphenate(word):
+                if width(current + [prefix + "-"]) <= max_width:
+                    current.append(prefix + "-")
+                    flush(True)
+                    current = [rest]
+                    break
+            else:
+                flush(True)
+                current = [word]
+        else:
+            flush(True)
+            current = [word]
+    flush(False)
+    return lines
