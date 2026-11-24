@@ -36,13 +36,18 @@ function timeout(ms) { return new Promise((_, reject) => setTimeout(() => reject
 
 async function test(name, fn) {
   const done = row(name);
-  try { return done(true, await Promise.race([fn(), timeout(8000)])); }
+  const cleanup = [];
+  try { return done(true, await Promise.race([fn(cleanup), timeout(8000)])); }
   catch (e) { return done(false, e.message); }
+  finally { cleanup.forEach((close) => { try { close(); } catch (_) {} }); }
 }
 
 const tests = [
-  ["Server reachable", async () => (await (await fetch(base + "/whoami")).json()).client_ip
-      .replace(/^/, "your IP: ")],
+  ["Server reachable", async () => {
+    const r = await fetch(base + "/whoami");
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return "your IP: " + (await r.json()).client_ip;
+  }],
   ["Latency (10 requests)", async () => {
     const start = performance.now();
     for (let i = 0; i < 10; i++) await fetch(base + "/whoami", { cache: "no-store" });
@@ -50,16 +55,25 @@ const tests = [
     if (ms > 300) throw new Error(ms.toFixed(0) + " ms average (slow)");
     return ms.toFixed(0) + " ms average";
   }],
-  ["WebSocket", () => new Promise((resolve, reject) => {
+  ["WebSocket", (cleanup) => new Promise((resolve, reject) => {
     const ws = new WebSocket(base.replace(/^http/, "ws") + "/ws");
+    cleanup.push(() => ws.close());
     ws.onopen = () => ws.send("ping");
     ws.onmessage = (e) => { ws.close(); e.data === "ping" ? resolve("echo ok") : reject(new Error("wrong echo")); };
     ws.onerror = () => reject(new Error("blocked"));
   })],
-  ["Server-sent events", () => new Promise((resolve, reject) => {
-    const es = new EventSource(base + "/sse"); let n = 0;
-    es.onmessage = () => { if (++n === 3) { es.close(); resolve("3 events received"); } };
-    es.onerror = () => { es.close(); n === 3 ? resolve("ok") : reject(new Error("stream broken after " + n)); };
+  ["Server-sent events", (cleanup) => new Promise((resolve, reject) => {
+    const es = new EventSource(base + "/sse"); const times = [];
+    cleanup.push(() => es.close());
+    es.onmessage = () => {
+      times.push(performance.now());
+      if (times.length < 3) return;
+      es.close();
+      const spread = times[2] - times[0];
+      if (spread < 1500) reject(new Error("events arrive in one burst - a proxy buffers the stream (n8n live updates will hang)"));
+      else resolve("3 events streamed over " + (spread / 1000).toFixed(1) + " s");
+    };
+    es.onerror = () => { es.close(); if (times.length < 3) reject(new Error("stream broken after " + times.length)); };
   })],
   ["n8n ready", async () => {
     const r = await fetch(location.origin + "/healthz/readiness");

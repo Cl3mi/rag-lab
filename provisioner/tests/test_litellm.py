@@ -109,3 +109,13 @@ def test_chat_returns_empty_string_for_null_content():
         return httpx.Response(200, json={"choices": [{"message": {"content": None}}]})
 
     assert make_client(handler).chat("sk", "m", "hi") == ""
+
+
+def test_embed_base64_requests_base64_and_returns_raw_value():
+    def handler(request):
+        assert request.url.path == "/v1/embeddings"
+        assert request.headers["authorization"] == "Bearer sk-user"
+        assert json.loads(request.content)["encoding_format"] == "base64"
+        return httpx.Response(200, json={"data": [{"embedding": "AAAAAA=="}]})
+
+    assert make_client(handler).embed_base64("sk-user", "embed-bge-m3", "hallo") == "AAAAAA=="

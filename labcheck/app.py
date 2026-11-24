@@ -36,7 +36,7 @@ async def sse(request: web.Request) -> web.StreamResponse:
     await response.prepare(request)
     for i in range(3):
         await response.write(f"data: tick {i}\n\n".encode())
-        await asyncio.sleep(0.2)
+        await asyncio.sleep(1.0)
     await response.write_eof()
     return response
 

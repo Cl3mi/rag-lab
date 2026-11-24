@@ -22,7 +22,7 @@ services:
       - postgres-data:/var/lib/postgresql/data
       - ./postgres/init-litellm-db.sh:/docker-entrypoint-initdb.d/10-litellm.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U lab -d n8n"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U lab -d n8n"]
       interval: 5s
       retries: 20
 
@@ -42,9 +42,10 @@ services:
       N8N_PROTOCOL: http
       N8N_PROXY_HOPS: "1"
       N8N_SECURE_COOKIE: "false"          # login over plain http on the local network
-      WEBHOOK_URL: http://${LAB_HOST}/
+      N8N_WEBHOOK_URL: http://${LAB_HOST}/
       N8N_EDITOR_BASE_URL: http://${LAB_HOST}/
       N8N_PUSH_BACKEND: ${N8N_PUSH_BACKEND:-websocket}
+      N8N_SSRF_PROTECTION_ENABLED: "false"  # n8n must reach litellm, qdrant and docling on the internal Docker network
       N8N_RESTRICT_FILE_ACCESS_TO: /lab/docs
       N8N_DIAGNOSTICS_ENABLED: "false"
       N8N_PERSONALIZATION_ENABLED: "false"
@@ -54,6 +55,10 @@ services:
     volumes:
       - n8n-data:/home/node/.n8n
       - ./lab/docs:/lab/docs:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5678/healthz/readiness"]
+      interval: 10s
+      retries: 30
 
   litellm:
     image: ${LITELLM_IMAGE}
@@ -68,6 +73,10 @@ services:
       UNI_API_KEY: ${UNI_API_KEY:-}
     volumes:
       - ./litellm/config.yaml:/app/config.yaml:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness', timeout=5)"]
+      interval: 10s
+      retries: 30
 
   ollama:
     image: ollama/ollama:${OLLAMA_VERSION}
@@ -96,6 +105,10 @@ services:
   docling:
     image: ${DOCLING_IMAGE}
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5001/health', timeout=5)"]
+      interval: 10s
+      retries: 30
     deploy:
       resources:
         reservations:

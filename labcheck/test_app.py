@@ -1,4 +1,5 @@
 import asyncio
+import time
 
 from aiohttp.test_utils import TestClient, TestServer
 
@@ -38,7 +39,9 @@ def test_websocket_echo():
 
 def test_sse_sends_three_events():
     async def check(client):
+        start = time.monotonic()
         resp = await client.get("/lab-check/sse")
         assert resp.headers["Content-Type"].startswith("text/event-stream")
         assert (await resp.text()).count("data: tick") == 3
+        assert time.monotonic() - start >= 1.5  # events are spaced out, so buffering proxies are detectable
     run(check)

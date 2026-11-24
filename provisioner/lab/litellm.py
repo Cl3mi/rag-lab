@@ -62,6 +62,11 @@ class LiteLLMClient:
         body = {"model": model, "input": text}
         return self._call("POST", "/v1/embeddings", api_key, json=body)["data"][0]["embedding"]
 
+    def embed_base64(self, api_key: str, model: str, text: str) -> str:
+        """Embedding as n8n's OpenAI node requests it (encoding_format=base64); returns the raw value."""
+        body = {"model": model, "input": text, "encoding_format": "base64"}
+        return self._call("POST", "/v1/embeddings", api_key, json=body)["data"][0]["embedding"]
+
     def chat(self, api_key: str, model: str, prompt: str) -> str:
         body = {"model": model, "messages": [{"role": "user", "content": prompt}], "max_tokens": 20}
         return self._call("POST", "/v1/chat/completions", api_key, json=body)["choices"][0]["message"]["content"] or ""

@@ -1,3 +1,4 @@
+import base64
 import random
 
 import pytest
@@ -37,7 +38,8 @@ def ctx(tmp_path):
 def good_services():
     n8n = lambda: Stub(is_ready=ok(), login=ok(None),
                        list_credentials=ok([{"name": "Lab AI"}, {"name": "Vector DB"}]))
-    litellm = Stub(is_ready=ok(), chat_models=ok(["gpt-x"]), embed=ok([0.1]), chat=ok("pong"))
+    litellm = Stub(is_ready=ok(), chat_models=ok(["gpt-x"]), embed=ok([0.1, 0.2]),
+                    embed_base64=ok(base64.b64encode(bytes(8)).decode()), chat=ok("pong"))
     qdrant = Stub(is_ready=ok())
     http_get = lambda url: (200, '{"models":[{"name":"bge-m3:latest"},{"name":"nomic-embed-text:latest"}]}')
     return n8n, litellm, qdrant, http_get
@@ -60,6 +62,28 @@ def test_missing_ollama_model_and_failed_login_are_reported(ctx):
     failed = {r.name: r.detail for r in results if not r.ok}
     assert "nomic-embed-text" in failed["ollama models"]
     assert "down" in failed["account student01"]
+
+
+def _base64_result(ctx, value):
+    settings, store = ctx
+    n8n, litellm, qdrant, http_get = good_services()
+    litellm.embed_base64 = ok(value)
+    results = run_checks(settings, store, n8n, litellm, qdrant, http_get)
+    return next(r for r in results if r.name == "embedding embed-a (base64, as n8n requests it)")
+
+
+def test_base64_embedding_check_passes_with_correct_length(ctx):
+    assert _base64_result(ctx, base64.b64encode(bytes(8)).decode()).ok
+
+
+def test_base64_embedding_check_fails_when_gateway_returns_floats(ctx):
+    result = _base64_result(ctx, [0.1, 0.2])
+    assert not result.ok and "ignores encoding_format" in result.detail
+
+
+def test_base64_embedding_check_fails_on_wrong_length(ctx):
+    result = _base64_result(ctx, base64.b64encode(bytes(5)).decode())
+    assert not result.ok and "8" in result.detail
 
 
 def test_no_chat_model_configured_fails(ctx):

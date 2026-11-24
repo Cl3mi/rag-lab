@@ -5,16 +5,21 @@ model_list:
       model: openai/dev-mock-chat
       api_key: not-needed
       mock_response: "Dies ist eine Testantwort aus dem Dev-Modus."
+  # Embeddings go through Ollama's OpenAI-compatible endpoint (openai/ form, not ollama/):
+  # n8n requests encoding_format=base64, and LiteLLM's ollama/ provider ignores it and returns
+  # float arrays, which n8n would decode into garbage vectors.
   - model_name: embed-bge-m3
     litellm_params:
-      model: ollama/bge-m3
-      api_base: http://ollama:11434
+      model: openai/bge-m3
+      api_base: http://ollama:11434/v1
+      api_key: ollama
     model_info:
       mode: embedding
   - model_name: embed-nomic
     litellm_params:
-      model: ollama/nomic-embed-text
-      api_base: http://ollama:11434
+      model: openai/nomic-embed-text
+      api_base: http://ollama:11434/v1
+      api_key: ollama
     model_info:
       mode: embedding
 

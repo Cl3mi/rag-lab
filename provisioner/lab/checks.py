@@ -1,4 +1,5 @@
 """Checks run from inside the Docker network: services, models, every account, load."""
+import base64
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -43,6 +44,8 @@ def run_checks(settings: Settings, store: AccountStore, n8n_factory: Callable, l
     master = settings.litellm_master_key
     for model in settings.embed_models:
         results.append(_check(f"embedding {model}", lambda m=model: f"dim={len(litellm.embed(master, m, CHECK_TEXT))}"))
+        results.append(_check(f"embedding {model} (base64, as n8n requests it)",
+                              lambda m=model: _embedding_base64(litellm, master, m)))
     results.append(_check("chat via uni API", lambda: _chat(settings, litellm, master)))
     for acc in store.accounts():
         results.append(_check(f"account {acc.name}", lambda a=acc: _account(settings, n8n_factory, litellm, a)))
@@ -56,6 +59,16 @@ def _ollama_models(settings: Settings, http_get) -> str:
     missing = [m for m in settings.ollama_models if m.removesuffix(":latest") not in present]
     _expect(not missing, f"missing: {', '.join(missing)} (run setup.sh again)")
     return ", ".join(sorted(present))
+
+
+def _embedding_base64(litellm, api_key: str, model: str) -> str:
+    dim = len(litellm.embed(api_key, model, CHECK_TEXT))
+    raw = litellm.embed_base64(api_key, model, CHECK_TEXT)
+    _expect(isinstance(raw, str),
+            "gateway ignores encoding_format - n8n would store garbage vectors")
+    size = len(base64.b64decode(raw))
+    _expect(size == 4 * dim, f"base64 decodes to {size} bytes, expected {4 * dim} (4 x {dim})")
+    return f"{size} bytes"
 
 
 def _chat(settings: Settings, litellm, api_key: str) -> str:
