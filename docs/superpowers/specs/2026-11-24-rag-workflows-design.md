@@ -53,7 +53,7 @@ chunks and scores. That is acceptable for a one-day local lab with a fictional c
 ## 4. 01 Index documents
 
 ```
-Start ─▶ Clear collection ─▶ Read files ─▶ Switch by type ─┬─ PDF ─▶ Extract text ─▶ [Use Docling]░ ─▶ Pick text ─▶ [Format fix]░ ─▶ [Remove boilerplate]░ ─┐
+Start ─▶ Clear collection ─▶ Read files ─▶ Switch by type ─┬─ PDF ─▶ Extract text ─▶ [Use Docling]░ ─▶ Pick text ─▶ [Remove boilerplate]░ ─▶ [Format fix]░ ─┐
                                                            └─ XLSX ─▶ Read sheet ─▶ [Rows as records]░ ─▶ Sheet to text ──────────────────────────────────┤
                                                                          Store in Qdrant (◀ Embeddings, ◀ Data loader ◀ Text splitter) ◀────────────────┘
 ```
@@ -65,10 +65,10 @@ Start ─▶ Clear collection ─▶ Read files ─▶ Switch by type ─┬─ 
 | Read files | on | Read/Write Files from Disk, pattern `/lab/docs/*`. Editing it (e.g. to exclude `*_2023*`) is how the old version is removed. |
 | Switch by type | on | Routes on file extension: `.pdf` vs `.xlsx`. |
 | Extract text | on | Extract from File (PDF), with the binary kept (`keepSource: both`) so Docling can still read it. This is the extraction the corpus checks verified (§3.2 of the corpus spec). |
-| **Use Docling** | off | HTTP POST of the PDF binary to `http://docling:5001/v1/convert/file` (`to_formats=md`, `do_ocr=false`), response stored in field `docling`. |
-| Pick text | on | Code: `text = $json.docling?.document?.md_content ?? $json.text`. This node lets Docling be a single toggle. |
-| **Format fix** | off | Code. Rejoins words split at a line end (`Pass-↵wörter` → `Passwörter`; lowercase on both sides, so "Vor- und" survives), then joins single line breaks into spaces. **Leaves Markdown structure alone:** lines that are table rows (`\|…`), list items (`- `, `* `, `1. `) or headings (`#`) keep their line breaks, so the fix is safe after Docling. Mirrors `corpus/build/format_fix.py`. |
-| **Remove boilerplate** | off | Code, generic and short enough to read: within one document, a line that occurs on 3 or more pages is boilerplate; so are page-number lines (`Seite X von Y`, `- n -`). Both are removed. No corpus strings are hard-coded. |
+| **Use Docling** | off | HTTP POST of the PDF binary to `http://docling:5001/v1/convert/file` (`to_formats=md`, `do_ocr=false`). Its JSON response replaces the item (`document.md_content`, `document.filename`). |
+| Pick text | on | Code: takes `document.md_content` if the item came from Docling, else the extracted `text`; sets `source` (file name) and `type`. This node lets Docling be a single toggle. |
+| **Remove boilerplate** | off | Code, generic and short enough to read: within one document, a line of 20 or more characters that occurs **2 or more times** is boilerplate (the IT-Leitfaden has only 2 pages); so are page-number lines (`Seite X von Y`, `- n -`). Both are removed. No corpus strings are hard-coded. Runs **before** Format fix, which joins lines and would hide the repeated lines. |
+| **Format fix** | off | Code, runs after Remove boilerplate. Rejoins words split at a line end (`Pass-↵wörter` → `Passwörter`; lowercase on both sides, so "Vor- und" survives), then joins single line breaks into spaces. **Leaves Markdown structure alone:** lines that are table rows (`\|…`), list items (`- `, `* `, `1. `) or headings (`#`) keep their line breaks, so the fix is safe after Docling. Mirrors `corpus/build/format_fix.py`. |
 | Read sheet | on | Extract from File (XLSX), one item per row with the header as keys. |
 | **Rows as records** | off | Code: forward-fills the empty `Thema` cells from the row above, then writes each row as one text: `Thema: …\nProblem: …\nLösung: …\nAnsprechperson: …\nStand: …`, marked `record: true`. |
 | Sheet to text | on | Code (run once for all items): if the items are records, pass them through, one document per row. Otherwise do what a generic loader does: join the whole sheet into one CSV-like text, one line per row, which the splitter then cuts anywhere. |
@@ -87,17 +87,18 @@ standard pattern and is fixed in the plan.
 
 ```
 Chat trigger ─────────────┐
-When called by Evaluate ──┴▶ Question ─▶ Search (top_k = 5) ─▶ [Score threshold]░ ─▶ Naive prompt ─▶ [Strict prompt]░ ─▶ LLM ─▶ Answer + sources
+When called by Evaluate ──┴▶ Question ─▶ Embed question ─▶ Search (top_k = 5) ─▶ Retrieved chunks ─▶ [Score threshold]░ ─▶ Build prompt ─▶ [Strict prompt]░ ─▶ LLM ─▶ Answer + sources
 ```
 
 | Node | Start | Behaviour |
 |---|---|---|
 | Question | on | Normalises both triggers to `{question}`. |
-| Search | on | Qdrant vector store, "get many" mode, embeddings `embed-bge-m3`, **top_k 5**; returns chunk text, source, score. |
-| **Score threshold** | off | Filter: keep chunks with score ≥ **0.5** (value calibrated during implementation so that q09's chunks fall below it and q01–q08's answer chunks stay above it with bge-m3). If nothing is left, the context is empty. |
-| Naive prompt | on | Set node: system prompt "Beantworte die Frage anhand des Kontexts." plus the numbered context. |
+| Embed question | on | HTTP POST `<litellm>/v1/embeddings` with "Lab AI", model `embed-bge-m3` (`__EMBED_MODEL__`). |
+| Search | on | HTTP POST `<qdrant>/collections/<collection>/points/search` with "Vector DB", **`limit` (top_k) 5**; a Code node turns the hits into one item per chunk (`source`, `score`, `text`). |
+| **Score threshold** | off | Filter: keep chunks with score ≥ **0.5** (value calibrated during implementation so that q09's chunks fall below it and q01–q08's answer chunks stay above it with bge-m3). If nothing is left, the context is empty (the node always outputs data, so the chain continues). |
+| Build prompt | on | Code: one item with the question, the chunks and the naive system prompt "Beantworte die Frage anhand des Kontexts." plus the numbered context. |
 | **Strict prompt** | off | Set node: overwrites the system prompt with "Antworte ausschließlich anhand des Kontexts. Steht die Antwort nicht im Kontext, sage, dass die Dokumente dazu keine Information enthalten. Nenne das Quelldokument." |
-| LLM | on | Basic LLM chain, credential "Lab AI", model `uni-gpt` (`__CHAT_MODEL__`), temperature 0.2. |
+| LLM | on | HTTP POST `<litellm>/v1/chat/completions` with "Lab AI", model `uni-gpt` (`__CHAT_MODEL__`), temperature 0.2. Plain HTTP like the embedding call, so students see the exact request. |
 | Answer + sources | on | Returns `output` (the chat reply: answer, then a "📎 Quellen" block with one line per chunk: document, score, first 300 characters) plus the structured fields `answer` and `sources[]` (`source`, `score`, `text`) for Evaluate. |
 
 Students must **save** Chat before running Evaluate, because Evaluate runs the saved draft (§2).
@@ -141,7 +142,7 @@ Start ─▶ Run label ─▶ Golden set ─▶ Loop over questions ─▶ Call 
 | **Faithfulness** | q01–q09 | Share of answers the judge rates "every statement is supported by the retrieved chunks". An abstention counts as faithful. | no |
 | **Context noise** | all retrieved chunks | Boilerplate characters ÷ all characters of all retrieved chunks, using the fixed pattern list. | yes |
 
-The **judge** is one LLM call per question (`uni-gpt`, temperature 0) that returns JSON
+The **judge** is one LLM call per question (HTTP like Chat's LLM node, `uni-gpt`, temperature 0), which returns JSON
 `{"supported": bool, "abstained": bool}`. If the JSON cannot be parsed, the question counts as not
 faithful and the reason is stored.
 
