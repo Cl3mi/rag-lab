@@ -1,0 +1,81 @@
+{
+  "name": "00 Connection test",
+  "nodes": [
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000001",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 0],
+      "parameters": {}
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000002",
+      "name": "Embedding via Lab AI",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [260, -160],
+      "parameters": {
+        "method": "POST",
+        "url": "http://litellm:4000/v1/embeddings",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"model\": \"embed-bge-m3\", \"input\": \"Verbindungstest\"}",
+        "options": {}
+      },
+      "credentials": { "openAiApi": { "id": "__LAB_AI_CRED_ID__", "name": "Lab AI" } }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000003",
+      "name": "Models via Lab AI",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [260, 0],
+      "parameters": {
+        "url": "http://litellm:4000/v1/models",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "options": {}
+      },
+      "credentials": { "openAiApi": { "id": "__LAB_AI_CRED_ID__", "name": "Lab AI" } }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000004",
+      "name": "Vector DB",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [260, 160],
+      "parameters": {
+        "url": "http://qdrant:6333/collections",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "qdrantApi",
+        "options": {}
+      },
+      "credentials": { "qdrantApi": { "id": "__VECTOR_DB_CRED_ID__", "name": "Vector DB" } }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000005",
+      "name": "Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-60, -380],
+      "parameters": {
+        "content": "## 🔌 Connection test (__ACCOUNT__)\nClick **Test workflow**. All three nodes on the right should turn green.\nIf one is red, tell your tutor which one.",
+        "width": 420,
+        "height": 180
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [[
+        { "node": "Embedding via Lab AI", "type": "main", "index": 0 },
+        { "node": "Models via Lab AI", "type": "main", "index": 0 },
+        { "node": "Vector DB", "type": "main", "index": 0 }
+      ]]
+    }
+  },
+  "settings": { "executionOrder": "v1" }
+}

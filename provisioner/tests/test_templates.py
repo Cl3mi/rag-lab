@@ -1,0 +1,44 @@
+import json
+
+import pytest
+
+from lab.templates import TemplateError, load_templates, render
+
+TEMPLATE = json.dumps({
+    "name": "Demo",
+    "id": "drop-me",
+    "active": False,
+    "nodes": [{"name": "Q", "parameters": {"collection": "__COLLECTION__"},
+               "credentials": {"openAiApi": {"id": "__LAB_AI_CRED_ID__", "name": "Lab AI"}}}],
+    "connections": {},
+    "settings": {},
+})
+
+
+def test_render_replaces_placeholders_and_keeps_only_api_fields():
+    wf = render(TEMPLATE, {"__COLLECTION__": "student03", "__LAB_AI_CRED_ID__": "c1"})
+    assert set(wf) == {"name", "nodes", "connections", "settings"}
+    assert wf["nodes"][0]["parameters"]["collection"] == "student03"
+    assert wf["nodes"][0]["credentials"]["openAiApi"]["id"] == "c1"
+
+
+def test_render_fails_on_leftover_placeholder():
+    with pytest.raises(TemplateError, match="__LAB_AI_CRED_ID__"):
+        render(TEMPLATE, {"__COLLECTION__": "x"})
+
+
+def test_load_templates_sorted_by_filename(tmp_path):
+    (tmp_path / "10-b.json").write_text("{}")
+    (tmp_path / "00-a.json").write_text("{}")
+    (tmp_path / "notes.txt").write_text("ignored")
+    assert [name for name, _ in load_templates(tmp_path)] == ["00-a.json", "10-b.json"]
+
+
+def test_shipped_connection_test_template_renders():
+    from pathlib import Path
+    path = Path(__file__).resolve().parents[2] / "workflows" / "00-connection-test.json"
+    if not path.exists():  # inside the container, workflows/ is mounted at /workflows
+        path = Path("/workflows/00-connection-test.json")
+    values = {"__LAB_AI_CRED_ID__": "c1", "__VECTOR_DB_CRED_ID__": "c2", "__COLLECTION__": "s", "__ACCOUNT__": "s"}
+    wf = render(path.read_text(), values)
+    assert wf["name"] == "00 Connection test"
