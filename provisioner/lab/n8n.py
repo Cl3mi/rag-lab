@@ -132,3 +132,41 @@ class N8nClient:
         if not archived:
             self._call("POST", f"/rest/workflows/{workflow_id}/archive")
         self._call("DELETE", f"/rest/workflows/{workflow_id}")
+
+    def get_workflow(self, workflow_id: str) -> dict:
+        return self._call("GET", f"/rest/workflows/{workflow_id}")
+
+    def update_workflow(self, workflow_id: str, workflow: dict) -> None:
+        """Saves nodes and connections (a new draft); versionId guards against overwriting a newer save."""
+        body = {key: workflow[key] for key in ("nodes", "connections", "versionId")}
+        self._call("PATCH", f"/rest/workflows/{workflow_id}", json=body)
+
+    def activate_workflow(self, workflow_id: str, version_id: str) -> None:
+        """Publishes the given version (n8n 2.x: 'publish'); webhooks go live about 1 s later."""
+        self._call("POST", f"/rest/workflows/{workflow_id}/activate", json={"versionId": version_id})
+
+    def run_workflow(self, workflow_id: str, trigger: str) -> str:
+        """Starts a manual run from the named trigger node, like the editor's Execute button."""
+        body = {"triggerToStartFrom": {"name": trigger}}
+        return self._call("POST", f"/rest/workflows/{workflow_id}/run", json=body)["executionId"]
+
+    def get_execution(self, execution_id: str) -> dict:
+        return self._call("GET", f"/rest/executions/{execution_id}")
+
+    # ---- data tables (per personal project)
+
+    def personal_project_id(self) -> str:
+        return self._call("GET", "/rest/projects/personal")["id"]
+
+    def list_data_tables(self, project_id: str) -> list[dict]:
+        return self._call("GET", f"/rest/projects/{project_id}/data-tables")["data"]
+
+    def create_data_table(self, project_id: str, name: str, columns: list[dict]) -> str:
+        body = {"name": name, "columns": columns}
+        return self._call("POST", f"/rest/projects/{project_id}/data-tables", json=body)["id"]
+
+    def delete_data_table(self, project_id: str, table_id: str) -> None:
+        self._call("DELETE", f"/rest/projects/{project_id}/data-tables/{table_id}")
+
+    def list_data_table_rows(self, project_id: str, table_id: str) -> list[dict]:
+        return self._call("GET", f"/rest/projects/{project_id}/data-tables/{table_id}/rows")["data"]

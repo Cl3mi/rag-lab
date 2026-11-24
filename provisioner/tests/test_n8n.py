@@ -199,3 +199,51 @@ def test_delete_archived_workflow_skips_archive_call():
 
     make_client(handler).delete_workflow("w1", archived=True)
     assert calls == [("DELETE", "/rest/workflows/w1")]
+
+
+def test_data_table_calls():
+    calls = []
+
+    def handler(request):
+        calls.append((request.method, request.url.path, json.loads(request.content) if request.content else None))
+        if request.url.path == "/rest/projects/personal":
+            return httpx.Response(200, json={"data": {"id": "P1"}})
+        if request.method == "GET" and request.url.path.endswith("/rows"):
+            return httpx.Response(200, json={"data": {"count": 1, "data": [{"label": "naive"}]}})
+        if request.method == "GET":
+            return httpx.Response(200, json={"data": {"count": 1, "data": [{"id": "T1", "name": "Evaluation runs"}]}})
+        if request.method == "POST":
+            return httpx.Response(200, json={"data": {"id": "T2"}})
+        return httpx.Response(200, json={"data": True})
+
+    c = make_client(handler)
+    assert c.personal_project_id() == "P1"
+    assert c.list_data_tables("P1") == [{"id": "T1", "name": "Evaluation runs"}]
+    assert c.create_data_table("P1", "Evaluation runs", [{"name": "label", "type": "string"}]) == "T2"
+    assert c.list_data_table_rows("P1", "T1") == [{"label": "naive"}]
+    c.delete_data_table("P1", "T1")
+    assert calls[2] == ("POST", "/rest/projects/P1/data-tables",
+                        {"name": "Evaluation runs", "columns": [{"name": "label", "type": "string"}]})
+    assert calls[-1][:2] == ("DELETE", "/rest/projects/P1/data-tables/T1")
+
+
+def test_workflow_update_activate_run_and_execution():
+    calls = []
+
+    def handler(request):
+        calls.append((request.method, request.url.path, json.loads(request.content) if request.content else None))
+        if request.url.path.endswith("/run"):
+            return httpx.Response(200, json={"data": {"executionId": "42"}})
+        if request.url.path.startswith("/rest/executions/"):
+            return httpx.Response(200, json={"data": {"status": "success", "data": "[]"}})
+        return httpx.Response(200, json={"data": {"id": "W1", "versionId": "v2", "active": True}})
+
+    c = make_client(handler)
+    assert c.get_workflow("W1")["versionId"] == "v2"
+    c.update_workflow("W1", {"nodes": [1], "connections": {}, "versionId": "v1", "name": "x"})
+    c.activate_workflow("W1", "v2")
+    assert c.run_workflow("W1", "Start") == "42"
+    assert c.get_execution("42")["status"] == "success"
+    assert calls[1] == ("PATCH", "/rest/workflows/W1", {"nodes": [1], "connections": {}, "versionId": "v1"})
+    assert calls[2] == ("POST", "/rest/workflows/W1/activate", {"versionId": "v2"})
+    assert calls[3] == ("POST", "/rest/workflows/W1/run", {"triggerToStartFrom": {"name": "Start"}})
