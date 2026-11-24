@@ -1,0 +1,73 @@
+"""Drives an account's RAG workflows over n8n's REST API: switch fixes, run, read results."""
+import json
+import time
+
+from .flatted import parse
+from .provision import TABLE_RUNS, WF_CHAT
+
+WF_INDEX = "01 Index documents"
+WF_EVALUATE = "04 Evaluate"
+INDEX_FIXES = ("Remove boilerplate", "Format fix", "Rows as records", "Use Docling")
+CHAT_FIXES = ("Score threshold", "Strict prompt")
+DOCS_ALL = "/lab/docs/*"
+DOCS_WITHOUT_2023 = "/lab/docs/!(*_2023*)"  # verified in Task 13; the instructor shows students this pattern
+RUNNING = {"new", "running", "waiting"}
+
+
+class RagError(RuntimeError):
+    pass
+
+
+def workflow_id(session, name: str) -> str:
+    for wf in session.list_workflows():
+        if wf["name"] == name:
+            return wf["id"]
+    raise RagError(f'workflow "{name}" not found (run setup or reset first)')
+
+
+def configure(session, name: str, enable=(), disable=(), parameters: dict | None = None) -> None:
+    """Enables/disables nodes and overrides node parameters, then saves the workflow (as a student would)."""
+    wf = session.get_workflow(workflow_id(session, name))
+    nodes = {node["name"]: node for node in wf["nodes"]}
+    wanted = [*enable, *disable, *(parameters or {})]
+    unknown = [n for n in wanted if n not in nodes]
+    if unknown:
+        raise RagError(f'{name}: no node named {", ".join(unknown)}')
+    for n in enable:
+        nodes[n]["disabled"] = False
+    for n in disable:
+        nodes[n]["disabled"] = True
+    for n, params in (parameters or {}).items():
+        nodes[n]["parameters"].update(params)
+    session.update_workflow(wf["id"], wf)
+
+
+def run(session, name: str, trigger: str = "Start", timeout: float = 1800, sleep=time.sleep) -> str:
+    """Starts a manual run and waits for it; raises RagError with n8n's error message on failure."""
+    execution_id = session.run_workflow(workflow_id(session, name), trigger)
+    waited = 0.0
+    while True:
+        execution = session.get_execution(execution_id)
+        if execution["status"] not in RUNNING:
+            break
+        if waited >= timeout:
+            raise RagError(f"{name}: still running after {timeout:.0f}s (execution {execution_id})")
+        sleep(2)
+        waited += 2
+    if execution["status"] != "success":
+        result = parse(execution["data"]).get("resultData", {}) if execution.get("data") else {}
+        error = (result.get("error") or {}).get("message", "no error message")
+        raise RagError(f'{name} {execution["status"]}: {result.get("lastNodeExecuted", "?")}: {error}')
+    return execution_id
+
+
+def latest_run(session) -> dict:
+    project = session.personal_project_id()
+    table = next((t for t in session.list_data_tables(project) if t["name"] == TABLE_RUNS), None)
+    if table is None:
+        raise RagError(f'data table "{TABLE_RUNS}" missing')
+    rows = session.list_data_table_rows(project, table["id"])
+    if not rows:
+        raise RagError("no evaluation run saved")
+    run_ = max(rows, key=lambda r: str(r["run_at"]))
+    return {**run_, "details": json.loads(run_["details"])}

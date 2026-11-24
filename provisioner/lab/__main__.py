@@ -1,4 +1,4 @@
-"""CLI: python -m lab <setup|reset|check|access|handouts|revoke-keys>."""
+"""CLI: python -m lab <setup|reset|check|access|handouts|rag-run|revoke-keys>."""
 import argparse
 import os
 import sys
@@ -12,7 +12,8 @@ from .checks import format_results, run_checks, run_load
 from .config import Settings
 from .handouts import render_handouts
 from .litellm import LiteLLMClient
-from .n8n import N8nClient
+from .n8n import N8nClient, N8nError
+from . import rag
 from .provision import ProvisionError, Provisioner
 from .qdrant import QdrantClient
 from .templates import load_code, load_golden_set, load_templates
@@ -31,6 +32,10 @@ def build_parser() -> argparse.ArgumentParser:
     access.add_argument("--url", required=True)
     access.add_argument("--png", help="also write a PNG to this path")
     sub.add_parser("handouts", help="write printable access cards to the state dir")
+    rag_run = sub.add_parser("rag-run", help="run one workflow of an account and wait for it (development)")
+    rag_run.add_argument("account", help="e.g. student03 or ragcheck")
+    rag_run.add_argument("workflow", help='workflow name, e.g. "01 Index documents"')
+    rag_run.add_argument("--trigger", default="Start", help="trigger node to start from (default: Start)")
     sub.add_parser("revoke-keys", help="delete all student LiteLLM keys")
     return parser
 
@@ -80,6 +85,20 @@ def main(argv: list[str] | None = None) -> int:
             results += run_load(settings, store, litellm)
         print(format_results(results))
         return 0 if all(r.ok for r in results) else 1
+
+    if args.command == "rag-run":
+        if args.account not in ACCOUNT_NAMES + [CHECK_ACCOUNT]:
+            print(f"Unknown account {args.account}", file=sys.stderr)
+            return 2
+        acc = store.get(args.account)
+        session = n8n_factory()
+        try:
+            session.login(acc.email, acc.password)
+            print(f"ok {rag.run(session, args.workflow, args.trigger)}")
+        except (rag.RagError, N8nError) as exc:
+            print(exc, file=sys.stderr)
+            return 1
+        return 0
 
     workflows_dir = Path(settings.workflows_dir)
     provisioner = Provisioner(settings, store, n8n_factory, litellm, qdrant,

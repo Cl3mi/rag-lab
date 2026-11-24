@@ -49,3 +49,8 @@ def test_reset_accepts_the_check_account_name(monkeypatch):
     monkeypatch.setattr(cli.Settings, "from_env", stop)
     with pytest.raises(Stop):
         cli.main(["reset", "ragcheck"])
+
+
+def test_parser_accepts_rag_run():
+    args = build_parser().parse_args(["rag-run", "ragcheck", "01 Index documents"])
+    assert (args.account, args.workflow, args.trigger) == ("ragcheck", "01 Index documents", "Start")
