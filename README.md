@@ -8,21 +8,31 @@ Design: `docs/superpowers/specs/2026-11-24-n8n-rag-lab-design.md`
 
 ## Requirements (tower)
 
-Ubuntu LTS, Docker with Compose v2, NVIDIA driver + NVIDIA Container Toolkit, internet access.
+Ubuntu LTS, NVIDIA driver + NVIDIA Container Toolkit, internet access, and:
+
+- Docker from Docker's apt repository, **not snap** (snap Docker does not work with the NVIDIA Container Toolkit),
+  with Compose >= 2.24.
+- Your user must be in the `docker` group. Never run the scripts with `sudo` (they ask for it themselves where needed).
+- `curl` installed.
 
 ## First-time setup
 
 ```bash
 git clone <repo> rag-lab && cd rag-lab
-cp .env.example .env          # then fill in UNI_API_BASE and UNI_API_KEY (nothing else)
+./setup.sh                    # 1st run: creates .env with generated secrets, then stops and asks for UNI_API_BASE / UNI_API_KEY
+nano .env                     # fill in UNI_API_BASE and UNI_API_KEY (nothing else)
 nano litellm/config.yaml      # see "Uni API setup"
-./setup.sh                    # takes a while the first time (images + models)
+./setup.sh                    # 2nd run: takes a while (images + models)
 ./check.sh                    # must end with "0 failed"
 ```
 
 - Access cards to print: `state/handouts.html`.
 - **Instructor login:** printed at the end of `setup.sh` and stored in `.env` (`LAB_OWNER_EMAIL` / `LAB_OWNER_PASSWORD`).
 - **Students** log in at the tower address with the **email** on their card (`studentXX@lab.local`), not a username.
+
+In `gpu` mode the first `./setup.sh` creates `.env`, fills in all secrets and `LAB_HOST`, and then stops with an error
+because `UNI_API_BASE` / `UNI_API_KEY` are empty (starts nothing). It stops the same way while
+`litellm/config.yaml` still contains `REPLACE-WITH-UNI-MODEL-ID`. That is expected: fix it and run `./setup.sh` again.
 
 ### Uni API setup
 
@@ -38,7 +48,7 @@ Embeddings stay on the tower (Ollama) and need no change.
 
 ### Re-running `setup.sh`
 
-Always safe. It never deletes student work; keys and credentials are repaired in place.
+Always safe (unless `state/accounts.json` was lost: then the accounts are recreated empty). It never deletes student work; keys and credentials are repaired in place.
 If a student changed their n8n password, setup skips that account and says so. `./reset.sh studentXX` restores the
 printed password (and deletes that student's work).
 
@@ -51,12 +61,12 @@ printed password (and deletes that student's work).
 
 ## Test day (days before the lecture, in the lecture room)
 
-1. Connect the tower to the student LAN. `./show-access.sh --apply` (sets the current IP).
+1. Connect the tower to the student LAN. Pick the address on the student LAN: `./show-access.sh --ip <address> --apply`.
 2. `./diagnose-network.sh`. Fix every FAIL (the hints say how).
 3. On 2-3 room PCs and one phone: open `http://<tower-ip>/lab-check`. Every row must be green.
    - If **WebSocket** is red but **Server-sent events** is green: set `N8N_PUSH_BACKEND=sse` in `.env`,
      run `./setup.sh`, then test again.
-4. Log in on a room PC as `tutor01@lab.local`, open **00 Connection test**, click **Test workflow**. All nodes must turn green.
+4. Log in on a room PC as `tutor01@lab.local`, open **00 Connection test**, click **Execute workflow**. All nodes must turn green.
 5. `./check.sh --load`. Note the load summary time.
 6. Repeat 1-4 with **our own WiFi router** (fallback), see below. `/lab-check` must also be green on one personal
    laptop/phone connected to the fallback WiFi (the same WebSocket/SSE hint applies).
@@ -111,8 +121,16 @@ Pick an address outside the router's DHCP range (see the router admin page).
 
 - **Shared Qdrant key.** All accounts use one Qdrant API key, so a technically skilled student could delete another
   student's index through an HTTP Request node. Fix: `./reset.sh <account>` for the affected account, then re-index.
+- **Ollama has no authentication.** A student could delete a model through an HTTP Request node.
+  `./check.sh` shows it (missing model) and `./setup.sh` restores it.
 - **Docling without CUDA.** On the tower, `./check.sh` warns if Docling cannot use CUDA. It then runs on the CPU,
   which is slower; alternatively switch `DOCLING_IMAGE` in `.env`.
+
+## Troubleshooting
+
+- `/lab-check` does not load from room PCs, but works on the tower: if the campus network uses 172.17-172.31.x.x,
+  Docker's bridge networks can collide with it. Fix: set `default-address-pools` in `/etc/docker/daemon.json`
+  (for example base `10.200.0.0/16`, size 24), restart Docker, then `./setup.sh`.
 
 ## Tests
 
