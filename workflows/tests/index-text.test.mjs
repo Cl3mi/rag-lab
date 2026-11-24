@@ -38,3 +38,43 @@ test("remove boilerplate keeps short repeated lines (table cells)", async () => 
   const [out] = await runCode("remove-boilerplate.js", [item(text)]);
   assert.equal(out.text, text);
 });
+
+const ROWS = () => JSON.parse(fixture("Projekt-Wissensdatenbank.rows.json"));
+const READ_FILES = { "Read files": [{ json: {}, binary: { data: { fileName: "Projekt-Wissensdatenbank.xlsx" } } },
+                                    { json: {}, binary: { data: { fileName: "IT-Leitfaden.pdf" } } }] };
+
+test("pick text takes Docling markdown or the extracted text", async () => {
+  const out = await runCode("pick-text.js", [
+    { json: { status: "success", document: { filename: "A.pdf", md_content: "# A" } } },
+    { json: { text: "plain" }, binary: { data: { fileName: "B.pdf" } } },
+  ]);
+  assert.deepEqual(out, [{ text: "# A", source: "A.pdf", type: "pdf" }, { text: "plain", source: "B.pdf", type: "pdf" }]);
+});
+
+test("rows as records: one record per row, topic filled down", async () => {
+  const out = await runCode("rows-as-records.js", ROWS(), READ_FILES);
+  assert.equal(out.length, 14);
+  for (const r of out) {
+    assert.match(r.text, /^Thema: .+\nProblem: /);
+    assert.equal(r.source, "Projekt-Wissensdatenbank.xlsx");
+    assert.equal(r.record, true);
+  }
+  const dup = out.find((r) => r.text.includes("Doppelte Kundendaten"));
+  assert.match(dup.text, /UID-Nummer und PLZ/);
+});
+
+test("sheet to text without records: the whole sheet as one CSV-like text", async () => {
+  const out = await runCode("sheet-to-text.js", ROWS(), READ_FILES);
+  assert.equal(out.length, 1);
+  const lines = out[0].text.split("\n");
+  assert.equal(lines[0], "Thema;Problem;Lösung;Ansprechperson;Stand");
+  assert.equal(lines.length, 15);
+  assert.equal(out[0].source, "Projekt-Wissensdatenbank.xlsx");
+  assert.equal(out[0].type, "xlsx");
+});
+
+test("sheet to text passes records through", async () => {
+  const records = await runCode("rows-as-records.js", ROWS(), READ_FILES);
+  const out = await runCode("sheet-to-text.js", records, READ_FILES);
+  assert.deepEqual(out, records);
+});
