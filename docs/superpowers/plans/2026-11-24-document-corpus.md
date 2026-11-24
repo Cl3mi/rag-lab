@@ -858,6 +858,7 @@ All sources are Jinja2 templates (`{{ ueber_uns }}`). Content rules from the spe
 - Don't mention the table A items outside table A.
 - Don't write `Weiterbildungsbudget` anywhere.
 - Don't use lowercase words joined with a hyphen in #1–#3, such as `krankheits-bedingt` (these would look like hyphenation artefacts).
+- Don't use suspended hyphens after a lowercase letter in running text (`Vor- und Nachteile`, `Tages- und Monatswerte`) in any source. If a line breaks after `Vor-`, the format fix would merge it into a fake word and the artefact check would flag it. Suspended hyphens after an uppercase letter (`IT- und`, `ERP- und`) are fine. So is the short heading `Tages- und Nächtigungsgelder`, which never wraps.
 - In #4, avoid hyphenated compounds where possible. The layouter never splits them, so they are harmless, but they keep line filling uneven.
 
 - [ ] **Step 1: Create the shared paragraph**
