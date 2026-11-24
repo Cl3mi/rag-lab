@@ -55,7 +55,7 @@ if [[ "$MODE" == "gpu" ]]; then
   fi
 fi
 
-mkdir -p state lab/docs lab/docs-later
+mkdir -p state lab/docs
 
 section "Starting containers (mode: $MODE)"
 compose --profile tools build

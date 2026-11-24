@@ -12,6 +12,13 @@ FILES=(Mitarbeiterhandbuch.pdf Reisekosten-Richtlinie_2025.pdf Reisekosten-Richt
 
 in_corpus() { docker run --rm --user "$(id -u):$(id -g)" -v "$CORPUS:/corpus" "$IMAGE" "$@"; }
 
+section "Stack"
+require_env
+if [[ -z "$(compose ps -q --status running n8n)" ]] || ! docling_healthy; then
+  die "The stack is not running (n8n and a healthy docling are needed). Start it with ./setup.sh, then re-run."
+fi
+pass "n8n running, docling healthy"
+
 section "Build image"
 docker build -q -t "$IMAGE" "$CORPUS/build" >/dev/null
 pass "image $IMAGE"
@@ -24,10 +31,6 @@ for f in "${FILES[@]}"; do [[ -s "$OUT/$f" ]] || die "build did not produce $f";
 pass "${#FILES[@]} files in corpus/out/"
 
 section "Extract (n8n PDF library, Docling without OCR)"
-require_env
-if [[ -z "$(compose ps -q --status running n8n)" ]] || ! docling_healthy; then
-  die "The stack is not running (n8n and a healthy docling are needed). Start it with ./setup.sh, then re-run."
-fi
 script="$(cat "$CORPUS/build/extract-simple.mjs")"
 for f in "${FILES[@]}"; do
   [[ "$f" == *.pdf ]] || continue
@@ -44,5 +47,10 @@ in_corpus python verify.py /corpus/out /corpus/golden-set.yaml /corpus/src/ueber
   || die "Verification failed - lab/docs/ left unchanged. Extractions are in corpus/out/extract/."
 
 section "Publish"
-for f in "${FILES[@]}"; do cp "$OUT/$f" "$LAB_ROOT/lab/docs/$f"; done
+# Copy into a temp dir on the same filesystem first, then mv each file: a failed copy leaves lab/docs/ untouched.
+staging="$(mktemp -d "$LAB_ROOT/lab/.docs-staging.XXXXXX")"
+trap 'rm -rf "$staging"' EXIT
+for f in "${FILES[@]}"; do cp "$OUT/$f" "$staging/$f"; done
+mkdir -p "$LAB_ROOT/lab/docs"
+for f in "${FILES[@]}"; do mv -f "$staging/$f" "$LAB_ROOT/lab/docs/$f"; done
 pass "copied ${#FILES[@]} files to lab/docs/"
