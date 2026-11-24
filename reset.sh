@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Restore accounts to their starting state (deletes their workflows, credentials and vector index).
+#   ./reset.sh student03            one account
+#   ./reset.sh student01 tutor02    several
+#   ./reset.sh --all                every account (e.g. before the next course run)
+set -euo pipefail
+source "$(dirname "$0")/scripts/lib.sh"
+cd "$LAB_ROOT"
+require_env
+
+[[ $# -gt 0 ]] || die "Usage: ./reset.sh <account...> | --all"
+read -r -p "This deletes all work in: $* . Continue? [y/N] " answer
+[[ "$answer" =~ ^[yYjJ]$ ]] || { echo "Aborted."; exit 1; }
+lab reset "$@"
