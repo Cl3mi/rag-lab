@@ -26,6 +26,8 @@ These were tested against a live container. The code below relies on them:
   - `qdrantApi` fields: `apiKey`, `qdrantUrl`.
 - Workflows: `POST /rest/workflows` `{name, nodes, connections, settings}`. **Delete requires archiving first:** `POST /rest/workflows/:id/archive`, then `DELETE /rest/workflows/:id`.
 - Members see only their own credentials and workflows. The owner sees all.
+- **Accepting an invitation sets `n8n-auth` for the invitee** (verified). `accept_invitation` therefore uses a separate cookie jar, so the owner session survives.
+- `GET /rest/users` is paginated: the default is 10 items (`{count, items}`). The client passes `take=100` (verified with 11 users).
 - **Not yet verified:** `DELETE /rest/users/:id` (only used to recover from a lost state file). Task 18 Step 7 exercises it.
 - `GET /rest/users` returns `data` either as a list or as `{items: [...]}`, so handle both.
 - Password policy: 8–64 characters, at least one digit and one uppercase letter.
@@ -1199,7 +1201,7 @@ TEMPLATE = json.dumps({
 @pytest.fixture
 def env(tmp_path):
     settings = Settings.from_env({
-        "LAB_HOST": "h", "LAB_OWNER_EMAIL": "owner@lab.local", "LAB_OWNER_PASSWORD": "Owner-1",
+        "LAB_HOST": "h", "LAB_OWNER_EMAIL": "owner@lab.local", "LAB_OWNER_PASSWORD": "Owner-1234",
         "LITELLM_MASTER_KEY": "sk-m", "QDRANT_API_KEY": "qk",
     })
     store = AccountStore.load(tmp_path / "accounts.json", "lab.local", random.Random(1))
@@ -1215,7 +1217,7 @@ def creds_of(server, email):
 def test_setup_provisions_owner_users_keys_credentials_and_workflows(env):
     prov, server, litellm, _, store = env
     prov.setup()
-    assert server.owner == ("owner@lab.local", "Owner-1")
+    assert server.owner == ("owner@lab.local", "Owner-1234")
     assert len(server.users) == 10
     acc = store.get("student03")
     creds = creds_of(server, acc.email)
@@ -1467,7 +1469,7 @@ def boom(*a, **k):
 
 @pytest.fixture
 def ctx(tmp_path):
-    settings = Settings.from_env({"LAB_HOST": "h", "LAB_OWNER_EMAIL": "o", "LAB_OWNER_PASSWORD": "Owner-1",
+    settings = Settings.from_env({"LAB_HOST": "h", "LAB_OWNER_EMAIL": "o", "LAB_OWNER_PASSWORD": "Owner-1234",
                                   "LITELLM_MASTER_KEY": "sk-m", "QDRANT_API_KEY": "qk",
                                   "LAB_EMBED_MODELS": "embed-a"})
     store = AccountStore.load(tmp_path / "a.json", "lab.local", random.Random(1))
@@ -3073,6 +3075,17 @@ mv state/accounts.json state/accounts.json.bak
 ./setup.sh --dev | grep "recreating user" | head -3
 ```
 Expected: `!! student01: stored password does not work (state file lost?) - recreating user` etc. Then `./check.sh` is green with the new passwords. Afterwards: `rm state/accounts.json.bak`.
+
+- [ ] **Step 7b: Verify LiteLLM key edge cases live**
+
+```bash
+source <(grep -E '^LITELLM_MASTER_KEY=' .env)
+docker compose -f docker-compose.yml -f compose.cpu.yml -f compose.dev.yml exec -T litellm \
+  python -c "import urllib.request,urllib.error;r=urllib.request.Request('http://localhost:4000/key/info?key=sk-does-not-exist',headers={'Authorization':'Bearer $LITELLM_MASTER_KEY'})
+try: print(urllib.request.urlopen(r).status)
+except urllib.error.HTTPError as e: print(e.code)"
+```
+Expected: a status that `LiteLLMClient.key_is_valid` maps to False (400/401/404). If it's a different code, adjust `key_is_valid` and its test. Then run `./revoke-keys.sh` (answer y) followed by `./setup.sh --dev`. Expected: revocation succeeds, and setup logs `new LiteLLM key, resetting account content` for every account.
 
 - [ ] **Step 8: Run all unit tests once more**
 
