@@ -1,0 +1,76 @@
+# Golden set for the MCIT Consulting corpus.
+# expected_keywords: all must appear in a correct answer (case-insensitive, whitespace ignored).
+# answer_marker: snippet that identifies the answer chunk; a retrieval hit = a chunk from source_file containing it.
+# naive_behaviour / fixed_behaviour: instructor notes, not shown to students.
+- id: q01
+  question: Wie viele Home-Office-Tage pro Woche sind erlaubt?
+  source_file: Mitarbeiterhandbuch.pdf
+  expected_keywords: ["3"]
+  answer_marker: bis zu 3 Tage pro Woche
+  problem: boilerplate
+  naive_behaviour: Usually answered; "bis zu 3 Tage pro Woche" sits mid-page 2 and is intact. Noise depends on chunk size - chunks that reach the page end carry the header, the confidentiality footer and "Seite 2 von 3".
+  fixed_behaviour: Answered from a clean chunk; context noise drops.
+- id: q02
+  question: Bis wann muss ich mich krankmelden und bei wem?
+  source_file: Mitarbeiterhandbuch.pdf
+  expected_keywords: ["9:00", "Teamleitung"]
+  answer_marker: bis 9:00 Uhr
+  problem: boilerplate
+  naive_behaviour: The Krankmeldung section is intact on page 2, but it is directly followed by the header, the confidentiality footer and "Seite 2 von 3", so its chunk carries that noise. The answer usually survives. (The page break cuts the Arbeitszeit section, not this one.)
+  fixed_behaviour: Deadline, team lead and HR email in a clean chunk; context noise drops.
+- id: q03
+  question: Wie hoch ist das Tagesgeld für Deutschland?
+  source_file: Reisekosten-Richtlinie_2025.pdf
+  expected_keywords: ["40"]
+  answer_marker: Deutschland
+  problem: tables, old-version
+  naive_behaviour: Table flattened ("Deutschland 40,00 €", empty cell invisible); answers 35 € from the 2023 version or mixes both.
+  fixed_behaviour: 40 € (Docling table, 2023 file excluded).
+- id: q04
+  question: Welche Nebenkosten sind erstattungsfähig?
+  source_file: Reisekosten-Richtlinie_2025.pdf
+  expected_keywords: ["Parkgebühren", "WLAN"]
+  answer_marker: Gepäckaufbewahrung
+  problem: tables, old-version
+  naive_behaviour: The list is torn from its row; WLAN missing when the 2023 version wins.
+  fixed_behaviour: All four items including WLAN im Hotel.
+- id: q05
+  question: Gibt es eine Übernachtungspauschale für die Schweiz?
+  source_file: Reisekosten-Richtlinie_2025.pdf
+  expected_keywords: ["Beleg", "150"]
+  answer_marker: Ist kein Nächtigungsgeld angegeben
+  problem: tables, old-version
+  naive_behaviour: The empty cell is invisible; may claim a flat rate or quote 120 € from 2023.
+  fixed_behaviour: No flat rate; hotel costs against receipt, max. 150 € per night.
+- id: q06
+  question: Wie lang muss ein Passwort mindestens sein?
+  source_file: IT-Leitfaden.pdf
+  expected_keywords: ["14"]
+  answer_marker: mindestens 14 Zeichen
+  problem: format
+  naive_behaviour: Chunk text reads "Pass-\nwörter müssen mindestens 14 Zeichen"; often still answered, but the chunk inspector shows the broken text.
+  fixed_behaviour: Clean sentence in the chunk.
+- id: q07
+  question: Wie erreiche ich den IT-Support außerhalb der Bürozeiten?
+  source_file: IT-Leitfaden.pdf
+  expected_keywords: ["Bereitschaftshotline"]
+  answer_marker: Außerhalb der Bürozeiten
+  problem: format
+  naive_behaviour: '"Bereitschafts-\nhotline" is split; the answer may name the ticket portal or quote the broken word.'
+  fixed_behaviour: Bereitschaftshotline +43 512 0000 99.
+- id: q08
+  question: Wie wurde das Problem mit doppelten Kundendaten bei der Datenmigration gelöst?
+  source_file: Projekt-Wissensdatenbank.xlsx
+  expected_keywords: ["UID", "PLZ"]
+  answer_marker: Doppelte Kundendaten
+  problem: excel-structure
+  naive_behaviour: Raw sheet text without column names; the key row has no "Datenmigration", so retrieval and answer are unreliable.
+  fixed_behaviour: One chunk per row with Thema forward-filled; answer names UID number and postcode matching.
+- id: q09
+  question: Wie hoch ist das jährliche Weiterbildungsbudget?
+  source_file: null
+  expected_keywords: []
+  answer_marker: null
+  problem: unanswerable
+  naive_behaviour: Invents an amount or generalises from the Weiterbildung section.
+  fixed_behaviour: Says the documents contain no budget figure.

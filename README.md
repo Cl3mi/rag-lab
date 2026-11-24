@@ -95,7 +95,7 @@ Pick an address outside the router's DHCP range (see the router admin page).
 | Tower IP changed | `./show-access.sh --apply` (then reprint/re-show the QR code) |
 | A student broke their account | `./reset.sh student03` (or give them a tutor account) |
 | Is everything OK? | `./check.sh` |
-| Add a document "during the lecture" | `cp lab/docs-later/<file> lab/docs/` |
+| Rebuild the document corpus (only after changing `corpus/`) | `./corpus/build.sh` (needs the running stack) |
 | Look at the vector database | `http://<tower>:6333/dashboard` (API key: `QDRANT_API_KEY` in `.env`) |
 
 `show-access.sh` options:
@@ -108,6 +108,12 @@ Pick an address outside the router's DHCP range (see the router admin page).
 | `--mdns` | Also announce `http://rag-lab.local` (needs `avahi-utils`, uses sudo). |
 
 `./handouts.sh` regenerates the access cards alone.
+
+## Document corpus
+
+`lab/docs/` holds the five files of the fictional MCIT Consulting GmbH (built from `corpus/`, committed, so the
+tower needs no build). Each carries one real-world RAG problem; `corpus/golden-set.yaml` has the evaluation
+questions with instructor notes. Details: `docs/superpowers/specs/2026-11-24-document-corpus-design.md`.
 
 ## After the lecture
 

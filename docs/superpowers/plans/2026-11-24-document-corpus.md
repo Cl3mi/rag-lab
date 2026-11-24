@@ -523,7 +523,7 @@ DISCLAIMER_START = "Dieses Dokument ist ausschließlich für den internen Gebrau
 
 def test_header_footer_and_page_numbers_on_every_page(tmp_path):
     md = "# Titel\n\n" + "\n\n".join(["Ein Absatz mit etwas Text. " * 20] * 12)
-    out = render_pdf(md, tmp_path / "x.pdf", title="Titel", header="MCIT · Test · INTERN", created="2025-01-13T09:00:00")
+    out = render_pdf(md, tmp_path / "x.pdf", title="Titel", header="MCIT · Test · INTERN", created="2025-01-13T09:00:00+01:00")
     reader = PdfReader(out)
     assert len(reader.pages) >= 2
     for i, page in enumerate(reader.pages, start=1):
@@ -536,7 +536,7 @@ def test_header_footer_and_page_numbers_on_every_page(tmp_path):
 
 def test_html_tables_with_lists_render(tmp_path):
     md = "<table><tr><td>Nebenkosten</td><td><ul><li>Parkgebühren</li><li>WLAN im Hotel</li></ul></td></tr></table>"
-    out = render_pdf(md, tmp_path / "t.pdf", title="T", header="H", created="2025-01-13T09:00:00")
+    out = render_pdf(md, tmp_path / "t.pdf", title="T", header="H", created="2025-01-13T09:00:00+01:00")
     text = PdfReader(out).pages[0].extract_text()
     assert "Parkgebühren" in text and "WLAN im Hotel" in text
 ```
@@ -858,6 +858,7 @@ All sources are Jinja2 templates (`{{ ueber_uns }}`). Content rules from the spe
 - Don't mention the table A items outside table A.
 - Don't write `Weiterbildungsbudget` anywhere.
 - Don't use lowercase words joined with a hyphen in #1–#3, such as `krankheits-bedingt` (these would look like hyphenation artefacts).
+- Don't use suspended hyphens after a lowercase letter in running text (`Vor- und Nachteile`, `Tages- und Monatswerte`) in any source. If a line breaks after `Vor-`, the format fix would merge it into a fake word and the artefact check would flag it. Suspended hyphens after an uppercase letter (`IT- und`, `ERP- und`) are fine. So is the short heading `Tages- und Nächtigungsgelder`, which never wraps.
 - In #4, avoid hyphenated compounds where possible. The layouter never splits them, so they are harmless, but they keep line filling uneven.
 
 - [ ] **Step 1: Create the shared paragraph**
@@ -988,7 +989,7 @@ Rechnen Sie jede Dienstreise innerhalb von 4 Wochen nach Reiseende über das Abr
   file: Reisekosten-Richtlinie_2025.pdf
   version: "3.0"
   stand: Februar 2025
-  created: "2025-02-03T09:00:00"
+  created: "2025-02-03T09:00:00+01:00"
   approval_threshold: 500
   hotel_max: 150
   fahrtkosten: [Bahn 2. Klasse, "Kilometergeld 0,50 €/km", "Taxi nur bei Fahrten nach 22:00 Uhr"]
@@ -1002,7 +1003,7 @@ Rechnen Sie jede Dienstreise innerhalb von 4 Wochen nach Reiseende über das Abr
   file: Reisekosten-Richtlinie_2023.pdf
   version: "2.1"
   stand: März 2023
-  created: "2023-03-06T09:00:00"
+  created: "2023-03-06T09:00:00+01:00"
   approval_threshold: 400
   hotel_max: 120
   fahrtkosten: [Bahn 2. Klasse, "Kilometergeld 0,42 €/km", "Taxi nur bei Fahrten nach 22:00 Uhr"]
@@ -1154,7 +1155,7 @@ def build_all(src: Path, out: Path) -> list[Path]:
 
     md = env.get_template("01-mitarbeiterhandbuch.md").render(ueber_uns=ueber_uns)
     built.append(render_pdf(md, out / "Mitarbeiterhandbuch.pdf", title="Mitarbeiterhandbuch",
-                            header=HANDBOOK_HEADER, created="2025-01-13T09:00:00"))
+                            header=HANDBOOK_HEADER, created="2025-01-13T09:00:00+01:00"))
 
     versions = yaml.safe_load((src / "02-reisekosten.versions.yaml").read_text(encoding="utf-8"))
     for year in ("2025", "2023"):

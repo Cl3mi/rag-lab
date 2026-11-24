@@ -1,0 +1,44 @@
+/* MCIT Consulting GmbH - house style for internal documents (WeasyPrint). */
+@page {
+  size: A4;
+  margin: 34mm 22mm 34mm 22mm;
+  @top-center {
+    /* content is set per document by render_weasy.py */
+    width: 100%;
+    vertical-align: bottom;
+    padding-bottom: 3mm;
+    margin-bottom: 4mm;
+    border-bottom: 0.5pt solid #1f3a5f;
+    font: 8pt "DejaVu Sans", sans-serif;
+    color: #1f3a5f;
+  }
+  @bottom-left {
+    content: "Dieses Dokument ist ausschließlich für den internen Gebrauch bestimmt. Eine Weitergabe an Dritte ist nur mit schriftlicher Zustimmung der Geschäftsführung zulässig.";
+    width: 75%;
+    vertical-align: top;
+    padding-top: 4mm;
+    font: 7.5pt "DejaVu Sans", sans-serif;
+    color: #555;
+  }
+  @bottom-right {
+    content: "Seite " counter(page) " von " counter(pages);
+    vertical-align: top;
+    padding-top: 4mm;
+    font: 8pt "DejaVu Sans", sans-serif;
+    color: #555;
+  }
+}
+
+html { font: 11pt/1.5 "DejaVu Sans", sans-serif; color: #222; hyphens: none; }
+h1 { font-size: 19pt; color: #1f3a5f; margin: 0 0 2mm; }
+h2 { font-size: 13pt; color: #1f3a5f; margin: 7mm 0 2mm; }
+p { margin: 0 0 3mm; text-align: left; }
+ul { margin: 0 0 3mm; padding-left: 6mm; }
+
+table { border-collapse: collapse; width: 100%; margin: 2mm 0 4mm; font-size: 10pt; }
+th, td { border: 0.5pt solid #9aa9bb; padding: 1.5mm 2.5mm; text-align: left; }
+th { background: #dde6f0; }
+/* Category label sits in the middle of its cell: typical Word table, and it puts the label on
+   a different baseline than the list items next to it. */
+table.kosten td { vertical-align: middle; }
+table.kosten ul { margin: 0; padding-left: 4mm; }

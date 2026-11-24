@@ -1,0 +1,100 @@
+# Projekt-Wissensdatenbank: maintained in Excel by M. Huber. "Thema" only in the first row of each group.
+sheet: Lessons Learned
+columns: [Thema, Problem, Lösung, Ansprechperson, Stand]
+groups:
+  - thema: Datenmigration
+    rows:
+      - problem: Altdaten in unterschiedlichen Zeichensätzen, Umlaute werden falsch dargestellt
+        loesung: |-
+          Vor dem Export den Zeichensatz des Altsystems klären.
+          Alle Exportdateien in UTF-8 umwandeln.
+          Stichprobe mit Umlauten vor dem Import prüfen.
+        person: J. Berger
+        stand: 2023-11
+      - problem: Doppelte Kundendaten nach Import aus dem Altsystem
+        loesung: |-
+          Dubletten vor dem Import per Abgleich von UID-Nummer und PLZ bereinigen.
+          Zweifelsfälle in einer eigenen Liste sammeln.
+          Freigabe der bereinigten Daten durch den Fachbereich einholen.
+        person: M. Huber
+        stand: 2024-02
+      - problem: Migration dauert länger als das geplante Wartungsfenster
+        loesung: |-
+          Probelauf mit dem vollständigen Datenbestand durchführen.
+          Laufzeit messen und das Wartungsfenster danach planen.
+        person: J. Berger
+        stand: 2024-05
+      - problem: Pflichtfelder im Zielsystem sind in den Altdaten nicht befüllt
+        loesung: |-
+          Mapping-Tabelle mit allen Pflichtfeldern früh erstellen.
+          Standardwerte mit dem Fachbereich abstimmen.
+        person: M. Huber
+        stand: 2024-06
+  - thema: Change Management
+    rows:
+      - problem: Key-User fühlen sich zu spät eingebunden
+        loesung: |-
+          Key-User bereits in der Konzeptphase benennen.
+          Wöchentliche Key-User-Runde einplanen.
+          Entscheidungen im Projektlog dokumentieren.
+        person: A. Steiner
+        stand: 2023-09
+      - problem: Widerstand gegen das neue ERP-System im Lager
+        loesung: |-
+          Lagerteam früh im Testsystem arbeiten lassen.
+          Kurze Schulungsvideos statt langer Handbücher.
+          Ansprechperson vor Ort in der ersten Woche nach dem Go-live.
+        person: A. Steiner
+        stand: 2024-01
+      - problem: Schulungen finden zu früh vor dem Go-live statt
+        loesung: |-
+          Schulungen höchstens zwei Wochen vor dem Go-live.
+          Auffrischung in der ersten Woche danach anbieten.
+        person: L. Novak
+        stand: 2024-04
+  - thema: Projektkommunikation
+    rows:
+      - problem: Unklare Zuständigkeiten zwischen Kunde und MCIT
+        loesung: |-
+          RACI-Matrix im Kick-off gemeinsam erstellen.
+          Im Lenkungsausschuss regelmäßig überprüfen.
+        person: L. Novak
+        stand: 2023-10
+      - problem: Statusberichte werden nicht gelesen
+        loesung: |-
+          Statusbericht auf eine Seite kürzen.
+          Ampel und Top-3-Risiken an den Anfang stellen.
+        person: A. Steiner
+        stand: 2024-03
+      - problem: Entscheidungen gehen in E-Mail-Verläufen verloren
+        loesung: |-
+          Entscheidungslog im Projektraum führen.
+          Jede Entscheidung mit Datum und verantwortlicher Person erfassen.
+        person: M. Huber
+        stand: 2024-07
+  - thema: Testmanagement
+    rows:
+      - problem: Testfälle decken Sonderfälle aus dem Tagesgeschäft nicht ab
+        loesung: |-
+          Fachbereich liefert je Prozess drei reale Sonderfälle.
+          Diese als eigene Testfälle aufnehmen.
+        person: J. Berger
+        stand: 2023-12
+      - problem: Testdaten enthalten personenbezogene Echtdaten
+        loesung: |-
+          Testdaten vor der Weitergabe anonymisieren.
+          Freigabe durch die Datenschutzkoordination einholen.
+        person: L. Novak
+        stand: 2024-02
+      - problem: Fehler werden von Kunde und MCIT doppelt gemeldet
+        loesung: |-
+          Ein gemeinsames Ticketsystem für Kunde und MCIT verwenden.
+          Vor dem Anlegen nach bestehenden Tickets suchen.
+        person: A. Steiner
+        stand: 2024-05
+      - problem: Abnahmetest verzögert sich wegen fehlender Testerinnen und Tester
+        loesung: |-
+          Testerinnen und Tester bereits bei Projektstart einplanen.
+          Testzeit in den Abteilungen freigeben lassen.
+        person: M. Huber
+        stand: 2024-08
