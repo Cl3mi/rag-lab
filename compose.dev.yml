@@ -1,0 +1,5 @@
+# Dev mode: mock chat model, no university key. Used together with compose.cpu.yml.
+services:
+  litellm:
+    volumes:
+      - ./litellm/config.dev.yaml:/app/config.yaml:ro

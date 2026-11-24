@@ -1,0 +1,8 @@
+:80 {
+	handle /lab-check* {
+		reverse_proxy labcheck:8080
+	}
+	handle {
+		reverse_proxy n8n:5678
+	}
+}

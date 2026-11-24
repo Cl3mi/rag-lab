@@ -1,0 +1,7 @@
+# Laptop fallback: no GPUs. Usage via LAB_MODE=cpu (scripts/lib.sh adds this file).
+services:
+  ollama:
+    deploy: !reset {}
+  docling:
+    image: ${DOCLING_CPU_IMAGE}
+    deploy: !reset {}
