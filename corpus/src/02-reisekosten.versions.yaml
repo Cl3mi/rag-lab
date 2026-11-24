@@ -1,0 +1,29 @@
+# Values for the current (2025) and the outdated (2023) travel policy. Same template, different facts.
+"2025":
+  file: Reisekosten-Richtlinie_2025.pdf
+  version: "3.0"
+  stand: Februar 2025
+  created: "2025-02-03T09:00:00+01:00"
+  approval_threshold: 500
+  hotel_max: 150
+  fahrtkosten: [Bahn 2. Klasse, "Kilometergeld 0,50 €/km", "Taxi nur bei Fahrten nach 22:00 Uhr"]
+  nebenkosten: [Parkgebühren, Gepäckaufbewahrung, WLAN im Hotel, Visagebühren]
+  rates:
+    - [Österreich, "30,00 €", "17,00 €"]
+    - [Deutschland, "40,00 €", null]
+    - [Schweiz, "45,00 €", null]
+    - [Italien, "35,00 €", "27,00 €"]
+"2023":
+  file: Reisekosten-Richtlinie_2023.pdf
+  version: "2.1"
+  stand: März 2023
+  created: "2023-03-06T09:00:00+01:00"
+  approval_threshold: 400
+  hotel_max: 120
+  fahrtkosten: [Bahn 2. Klasse, "Kilometergeld 0,42 €/km", "Taxi nur bei Fahrten nach 22:00 Uhr"]
+  nebenkosten: [Parkgebühren, Gepäckaufbewahrung, Visagebühren]
+  rates:
+    - [Österreich, "26,40 €", "15,00 €"]
+    - [Deutschland, "35,00 €", null]
+    - [Schweiz, "40,00 €", null]
+    - [Italien, "32,00 €", "25,00 €"]
