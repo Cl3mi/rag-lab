@@ -28,6 +28,7 @@ Design decisions made in brainstorming:
 |---|---|
 | Data Tables work for members: `POST/GET/DELETE /rest/projects/<personalProjectId>/data-tables[/<id>[/insert|/rows]]`; 5 kB string cells are fine. Deleting rows requires a filter. | Runs are stored in a Data Table. `reset` drops and recreates it instead of deleting rows. |
 | Publishing = `POST /rest/workflows/<id>/activate {versionId}`. A webhook path may contain `/` (`tutor02/spike` works); it is live about 1 s after publishing. | Pages live at `/webhook/<account>/chunks` and `/webhook/<account>/results`. |
+| Archiving a published workflow works (200) and unpublishes it asynchronously; a DELETE right after the archive returns 409 and succeeds about 1 s later. | `reset` retries the DELETE on 409. |
 | Publishing fails if the workflow calls an **unpublished** sub-workflow. | The pages (03, 05) must not call other workflows. |
 | A **manual** run calls a sub-workflow's latest **saved draft**, even if it is unpublished; a production (webhook) run uses the **published** version. | 04 Evaluate is run manually and calls 02 Chat, so it measures exactly what the student currently has in Chat. 02 is never published. |
 | Manual runs can be started over REST: `POST /rest/workflows/<id>/run {"triggerToStartFrom":{"name":"<trigger>"}}` → `executionId`; poll `GET /rest/executions/<id>`. | `check.sh --rag` drives 01 and 04 without a browser. |
@@ -210,8 +211,8 @@ Changes to `provisioner/`:
 
 - **Templates:** `workflows/01-index.json` … `05-results.json`, plus `workflows/code/boilerplate.js`.
   New placeholders: `__CHAT_MODEL__` (first chat model from settings, `uni-gpt`),
-  `__CHAT_WORKFLOW_ID__`, `__RUNS_TABLE_ID__`, `__GOLDEN_SET__`, `__BOILERPLATE_PATTERNS__`,
-  `__DOCLING_URL__`. Webhook nodes get `path: "__ACCOUNT__/chunks"` (resp. `/results`) and
+  `__CHAT_WORKFLOW_ID__`, `__RUNS_TABLE_ID__`, `__GOLDEN_SET__`, `__DOCLING_URL__`, and
+  `__CODE_<NAME>__` for each `workflows/code/<name>.js` (shared code is pulled in with `// @include boilerplate.js`). Webhook nodes get `path: "__ACCOUNT__/chunks"` (resp. `/results`) and
   `webhookId: "__ACCOUNT__-chunks"` (resp. `-results`). `render()` keeps raising on leftovers.
 - **Order per account:** ensure the Data Table "Evaluation runs" exists (create if missing) →
   import 02 Chat (if missing) → look up 02's ID by name → import 00, 01, 03, 04, 05 (each if missing)
