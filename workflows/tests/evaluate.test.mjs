@@ -35,32 +35,61 @@ test("judge request carries answer and chunks", async () => {
 });
 
 test("summarise: four metrics, q09 correct only if abstained, bad judge JSON = not faithful", async () => {
-  const judged = (scored, reply) => ({ ...scored, choices: [{ message: { content: reply } }] });
-  const items = [
-    judged({ ...q(), hit: true, keywords_ok: true, context_chars: 100, noise_chars: 20 }, '{"supported": true, "abstained": false}'),
-    judged({ ...q({ id: "q02" }), hit: false, keywords_ok: false, context_chars: 100, noise_chars: 0 }, "kein json"),
-    judged({ ...q({ id: "q09", answer_marker: null }), hit: null, keywords_ok: null, context_chars: 0, noise_chars: 0 }, '```json\n{"supported": true, "abstained": true}\n```'),
+  const reply = (content, extra = {}) => ({ choices: [{ message: { content } }], ...extra });
+  const scored = [
+    { ...q(), hit: true, keywords_ok: true, context_chars: 100, noise_chars: 20 },
+    { ...q({ id: "q02" }), hit: false, keywords_ok: false, context_chars: 100, noise_chars: 0 },
+    { ...q({ id: "q09", answer_marker: null }), hit: null, keywords_ok: null, context_chars: 0, noise_chars: 0 },
   ];
-  const [run] = await runCode("summarise-run.js", items, { "Run label": [{ label: "naive" }] });
+  const judged = [
+    reply('{"supported": true, "abstained": false}', { id: "chatcmpl-x" }),
+    reply("kein json"),
+    reply('```json\n{"supported": true, "abstained": true}\n```'),
+  ];
+  const [run] = await runCode("summarise-run.js", judged, { "Run label": [{ label: "naive" }], "Score question": scored });
   assert.equal(run.label, "naive");
   assert.equal(run.hit_rate, 0.5);            // q01 yes, q02 no
   assert.equal(run.correctness, 2 / 3);       // q01 keywords, q09 abstained
   assert.equal(run.faithfulness, 2 / 3);      // q02 judge reply unparseable
   assert.equal(run.context_noise, 0.1);       // 20 / 200
   const details = JSON.parse(run.details);
-  assert.equal(details.length, 3);
+  assert.deepEqual(details.map((d) => d.id), ["q01", "q02", "q09"]);  // not the judge's chatcmpl id
   assert.equal(details[1].faithful, false);
   assert.match(details[1].judge_error, /not JSON/);
   assert.ok(!Number.isNaN(Date.parse(run.run_at)));
 });
 
-test("results page: history newest first, per-question table of the latest run, empty state", async () => {
-  const row = (label, at, hit) => ({ label, run_at: at, hit_rate: hit, correctness: 0.5, faithfulness: 0.5, context_noise: 0.3,
+test("summarise: q09 with an unparseable judge reply is neither correct nor faithful", async () => {
+  const scored = [{ ...q({ id: "q09", answer_marker: null }), hit: null, keywords_ok: null, context_chars: 0, noise_chars: 0 }];
+  const [run] = await runCode("summarise-run.js", [{ choices: [{ message: { content: "??" } }] }],
+    { "Run label": [{ label: "x" }], "Score question": scored });
+  const [d] = JSON.parse(run.details);
+  assert.equal(d.correct, false);
+  assert.equal(d.faithful, false);
+});
+
+test("summarise: mismatching counts of scored questions and judge replies throw", async () => {
+  const scored = [{ ...q(), hit: true, keywords_ok: true, context_chars: 1, noise_chars: 0 }, { ...q({ id: "q02" }), hit: true, keywords_ok: true, context_chars: 1, noise_chars: 0 }];
+  await assert.rejects(
+    runCode("summarise-run.js", [{ choices: [] }], { "Run label": [{ label: "x" }], "Score question": scored }),
+    /2.*1|1.*2/);
+});
+
+test("results page: history newest first, per-question table of the latest run, baseline = oldest, empty state", async () => {
+  const row = (label, at, m) => ({ label, run_at: at, hit_rate: m[0], correctness: m[1], faithfulness: m[2], context_noise: m[3],
     details: JSON.stringify([{ id: "q01", question: "Wie <viele>?", hit: true, correct: true, faithful: true, answer: "3", top_source: "A.pdf", top_score: 0.8 }]) });
-  const [page] = await runCode("results-page.js", [row("naive", "2026-12-01T09:00:00Z", 0.25), row("+boilerplate", "2026-12-01T10:00:00Z", 0.5)]);
+  // oldest first here; the page must still pick the oldest run as baseline
+  const [page] = await runCode("results-page.js", [
+    row("naive", "2026-12-01T09:00:00Z", [0.3, 0.6, 0.5, 0.4]),
+    row("+boilerplate", "2026-12-01T10:00:00Z", [0.8, 0.2, 0.5, 0.1])]);
   assert.ok(page.html.indexOf("+boilerplate") < page.html.indexOf("naive"));
   assert.match(page.html, /Wie &lt;viele&gt;\?/);
-  assert.match(page.html, /50 %/);
+  assert.match(page.html, /<td class="">30 %<\/td>/);          // baseline row is the oldest run, never coloured
+  assert.match(page.html, /<td class="">60 %<\/td>/);
+  assert.match(page.html, /<td class="better">80 %<\/td>/);    // hit rate up
+  assert.match(page.html, /<td class="worse">20 %<\/td>/);     // correctness down
+  assert.match(page.html, /<td class="better">10 %<\/td>/);    // context noise down = better
+  assert.doesNotMatch(page.html, /class="(better|worse)">50 %/); // faithfulness unchanged
   const [empty] = await runCode("results-page.js", [{}]);
   assert.match(empty.html, /No runs yet/);
 });

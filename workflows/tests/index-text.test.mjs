@@ -33,6 +33,19 @@ test("remove boilerplate drops repeated page furniture and page numbers, keeps a
   }
 });
 
+test("workflow order: remove boilerplate, then format fix, on every real simple extraction", async () => {
+  const keep = {
+    "Mitarbeiterhandbuch.pdf": ["bis zu 3 Tage pro Woche"],
+    "IT-Leitfaden.pdf": ["mindestens 14 Zeichen", "Außerhalb der Bürozeiten", "Passwörter"],
+  };
+  for (const pdf of PDFS) {
+    const [clean] = await runCode("remove-boilerplate.js", [item(fixture(`${pdf}.simple.txt`), pdf)]);
+    const [out] = await runCode("format-fix.js", [{ json: clean }]);
+    assert.doesNotMatch(out.text, /INTERN – VERTRAULICH|Seite \d+ von \d+|Export aus WikiPro/, pdf);
+    for (const k of keep[pdf] ?? []) assert.ok(out.text.includes(k), `${pdf} lost "${k}"`);
+  }
+});
+
 test("remove boilerplate keeps short repeated lines (table cells)", async () => {
   const text = "30 €\nEin langer einmaliger Satz im Fließtext.\n30 €";
   const [out] = await runCode("remove-boilerplate.js", [item(text)]);
@@ -49,6 +62,15 @@ test("pick text takes Docling markdown or the extracted text", async () => {
     { json: { text: "plain" }, binary: { data: { fileName: "B.pdf" } } },
   ]);
   assert.deepEqual(out, [{ text: "# A", source: "A.pdf", type: "pdf" }, { text: "plain", source: "B.pdf", type: "pdf" }]);
+});
+
+test("pick text fails clearly when Docling returned no Markdown", async () => {
+  await assert.rejects(
+    runCode("pick-text.js", [{ json: { status: "failure", document: { filename: "A.pdf" } } }]),
+    { message: "Docling could not convert A.pdf (status: failure)" });
+  await assert.rejects(
+    runCode("pick-text.js", [{ json: { document: { md_content: null } } }]),
+    { message: "Docling could not convert a file (status: unknown)" });
 });
 
 test("rows as records: one record per row, topic filled down", async () => {

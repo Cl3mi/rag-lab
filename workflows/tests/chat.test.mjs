@@ -27,3 +27,9 @@ test("answer returns chat output plus structured fields", async () => {
   assert.deepEqual(out.sources, prompt.sources);
   assert.match(out.output, /^Drei Tage\.\n\n📎 Quellen\n1\. A\.pdf · Score 0\.81 · x{300}…$/);
 });
+
+test("answer without sources says (keine)", async () => {
+  const prompt = { question: "Q", sources: [] };
+  const [out] = await runCode("answer.js", [{ choices: [{ message: { content: "Weiß ich nicht." } }] }], { "Build prompt": [prompt] });
+  assert.match(out.output, /📎 Quellen\n\(keine\)$/);
+});

@@ -9,6 +9,7 @@ const BOILERPLATE = [
   new RegExp(words("Dritte ist nur mit schriftlicher Zustimmung der Geschäftsführung zulässig."), "g"),
   /Seite\s+\d+\s+von\s+\d+/g,
   /IT-Leitfaden – Export aus WikiPro 4\.2 – \d{2}\.\d{2}\.\d{4} \d{2}:\d{2}/g,
+  // Would also match number ranges like "1 - 2 - 3"; acceptable for this corpus.
   /(?<=^|\s)- \d+ -(?=\s|$)/g,
 ];
 

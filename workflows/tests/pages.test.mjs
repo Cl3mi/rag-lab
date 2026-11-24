@@ -40,9 +40,29 @@ test("chunk inspector groups chunks per document and highlights furniture", asyn
   assert.match(out.html, /2 chunks/);
 });
 
+test("chunk inspector: per-document counts (singular/plural) and boilerplate share", async () => {
+  const meta = (source, from) => ({ source, loc: { lines: { from } } });
+  const points = [
+    { id: 1, payload: { content: "aaaa", metadata: meta("A.pdf", 1) } },
+    { id: 2, payload: { content: "bbbb", metadata: meta("A.pdf", 5) } },
+    { id: 3, payload: { content: "Seite 1 von 3" + "xxxxxxxxxxxxx", metadata: meta("B.pdf", 1) } },
+  ];
+  const [out] = await runCode("chunks-page.js", [{ result: { points } }]);
+  assert.match(out.html, /<h2[^>]*>A\.pdf <small>2 chunks · 0 % boilerplate<\/small>/);
+  assert.match(out.html, /<h2[^>]*>B\.pdf <small>1 chunk · 50 % boilerplate<\/small>/);
+  assert.match(out.html, /3 chunks in 2 documents/);
+  const [one] = await runCode("chunks-page.js", [{ result: { points: points.slice(2) } }]);
+  assert.match(one.html, /1 chunk in 1 document ·/);
+});
+
 test("chunk inspector empty state", async () => {
   const [out] = await runCode("chunks-page.js", [{ status: { error: "Not found: Collection `x` doesn't exist!" } }]);
   assert.match(out.html, /No chunks yet/);
+});
+
+test("retrieved chunks: no hits give one empty item so the chat still answers", async () => {
+  assert.deepEqual(await runCode("retrieved-chunks.js", [{ result: [] }]), [{}]);
+  assert.deepEqual(await runCode("retrieved-chunks.js", [{}]), [{}]);
 });
 
 test("retrieved chunks: one item per hit", async () => {

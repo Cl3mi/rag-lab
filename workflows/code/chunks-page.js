@@ -23,15 +23,17 @@ for (const p of points) {
   if (!bySource.has(source)) bySource.set(source, []);
   bySource.get(source).push(p);
 }
+const text = (p) => p.payload?.content ?? "";
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const line = (p) => p.payload?.metadata?.loc?.lines?.from ?? 0;
-let body = `<p class="meta">${points.length} chunks in ${bySource.size} documents · <mark>red</mark> = known boilerplate (header, footer, page numbers) · ${new Date().toLocaleString("de-AT")}</p>`;
+let body = `<p class="meta">${plural(points.length, "chunk")} in ${plural(bySource.size, "document")} · <mark>red</mark> = known boilerplate (header, footer, page numbers) · ${new Date().toLocaleString("de-AT")}</p>`;
 for (const source of [...bySource.keys()].sort()) {
   const chunks = bySource.get(source).sort((a, b) => line(a) - line(b));
-  const total = chunks.reduce((n, p) => n + (p.payload.content ?? "").length, 0);
-  const noise = chunks.reduce((n, p) => n + boilerplateChars(p.payload.content ?? ""), 0);
-  body += `<h2>${escapeHtml(source)} <small>${chunks.length} chunks · ${total ? Math.round((100 * noise) / total) : 0} % boilerplate</small></h2>`;
+  const total = chunks.reduce((n, p) => n + text(p).length, 0);
+  const noise = chunks.reduce((n, p) => n + boilerplateChars(text(p)), 0);
+  body += `<h2>${escapeHtml(source)} <small>${plural(chunks.length, "chunk")} · ${total ? Math.round((100 * noise) / total) : 0} % boilerplate</small></h2>`;
   chunks.forEach((p, i) => {
-    body += `<div class="chunk"><span class="n">#${i + 1} · ${(p.payload.content ?? "").length} characters</span>${markBoilerplate(p.payload.content ?? "")}</div>`;
+    body += `<div class="chunk"><span class="n">#${i + 1} · ${text(p).length} characters</span>${markBoilerplate(text(p))}</div>`;
   });
 }
 return page(body);
