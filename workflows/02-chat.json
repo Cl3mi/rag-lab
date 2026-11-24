@@ -1,0 +1,432 @@
+{
+  "name": "02 Chat",
+  "nodes": [
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000201",
+      "name": "Chat",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        -80
+      ],
+      "webhookId": "__ACCOUNT__-chat",
+      "parameters": {
+        "options": {}
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000202",
+      "name": "When called by Evaluate",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        80
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000203",
+      "name": "Question",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "__CODE_QUESTION__"
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000204",
+      "name": "Embed question",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "__LITELLM_URL__/v1/embeddings",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { model: \"__EMBED_MODEL__\", input: $json.question } }}",
+        "options": {}
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "__LAB_AI_CRED_ID__",
+          "name": "Lab AI"
+        }
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000205",
+      "name": "Search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "__QDRANT_URL__/collections/__COLLECTION__/points/search",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "qdrantApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { vector: $json.data[0].embedding, limit: 5, with_payload: true } }}",
+        "options": {}
+      },
+      "credentials": {
+        "qdrantApi": {
+          "id": "__VECTOR_DB_CRED_ID__",
+          "name": "Vector DB"
+        }
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000206",
+      "name": "Retrieved chunks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "__CODE_RETRIEVED_CHUNKS__"
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000207",
+      "name": "Score threshold",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.4,
+      "position": [
+        1100,
+        0
+      ],
+      "disabled": true,
+      "alwaysOutputData": true,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "c0a1e3f0-0000-4000-8000-000000000291",
+              "leftValue": "={{ $json.score }}",
+              "rightValue": 0.55,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000208",
+      "name": "Build prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "__CODE_BUILD_PROMPT__"
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000209",
+      "name": "Strict prompt",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1540,
+        0
+      ],
+      "disabled": true,
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c0a1e3f0-0000-4000-8000-000000000292",
+              "name": "system_prompt",
+              "value": "Antworte ausschließlich anhand des Kontexts. Steht die Antwort nicht im Kontext, sage, dass die Dokumente dazu keine Information enthalten. Nenne das Quelldokument.",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000210",
+      "name": "LLM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1760,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "__LITELLM_URL__/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { model: \"__CHAT_MODEL__\", temperature: 0.2, messages: [{ role: \"system\", content: $json.system_prompt }, { role: \"user\", content: $json.user_prompt }] } }}",
+        "options": {}
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "__LAB_AI_CRED_ID__",
+          "name": "Lab AI"
+        }
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000211",
+      "name": "Answer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "__CODE_ANSWER__"
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000212",
+      "name": "Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -560
+      ],
+      "parameters": {
+        "content": "## 💬 02 Chat (__ACCOUNT__)\nAnswers a question from your documents: embeds the question, searches Qdrant (collection `__COLLECTION__`) for the 5 most similar chunks and lets the LLM answer from them. Below the answer, **📎 Quellen** lists the chunks it was given.\n\nClick **Open chat** and ask a question.\n\nThe grey nodes are **fixes**, switched off. Switch one on (select it, press **D**) and **save**: 04 Evaluate runs the saved version.",
+        "width": 500,
+        "height": 300
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000213",
+      "name": "Links",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -240
+      ],
+      "parameters": {
+        "content": "### 🔗 Links\n[Chunk inspector](/webhook/__ACCOUNT__/chunks) – what is stored in Qdrant\n\n[Evaluation results](/webhook/__ACCOUNT__/results) – scores of your 04 Evaluate runs",
+        "width": 500,
+        "height": 140
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000214",
+      "name": "Note: Search",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        580,
+        180
+      ],
+      "parameters": {
+        "content": "### 🔎 Search\n`limit: 5` in the body is **top_k**: how many chunks are retrieved for every question. Search always returns that many, relevant or not.",
+        "width": 300,
+        "height": 180
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000215",
+      "name": "Note: Embedding model",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        360,
+        400
+      ],
+      "parameters": {
+        "content": "### ⚠️ Embedding model\nThis model must be the same as in **01 Index documents → Embeddings**. Vectors from different models cannot be compared: retrieval returns unrelated chunks (or Qdrant rejects vectors of a different size).",
+        "width": 420,
+        "height": 220,
+        "color": "3"
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000216",
+      "name": "Note: Score threshold",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        920,
+        -480
+      ],
+      "parameters": {
+        "content": "### 🔧 Fix: Score threshold\n**What it does:** keeps only chunks with a similarity score of at least 0.55. If none is left, the LLM gets no context.\n\n**Why it matters:** Search always returns 5 chunks, even for a question the documents cannot answer. Unrelated chunks invite the LLM to make something up.\n\n**What to look for:** chat – fewer sources for off-topic questions; results – the unanswerable question and faithfulness.",
+        "width": 380,
+        "height": 400
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000217",
+      "name": "Note: Strict prompt",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1360,
+        -480
+      ],
+      "parameters": {
+        "content": "### 🔧 Fix: Strict prompt\n**What it does:** replaces the system prompt: answer only from the context, say so if the answer is not there, name the source document.\n\n**Why it matters:** the naive prompt lets the LLM fill gaps with its own knowledge, so wrong answers look just as confident as right ones.\n\n**What to look for:** chat – \"keine Information\" for questions outside the documents; results – the unanswerable question and faithfulness.",
+        "width": 380,
+        "height": 400
+      }
+    }
+  ],
+  "connections": {
+    "Chat": {
+      "main": [
+        [
+          {
+            "node": "Question",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When called by Evaluate": {
+      "main": [
+        [
+          {
+            "node": "Question",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Question": {
+      "main": [
+        [
+          {
+            "node": "Embed question",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embed question": {
+      "main": [
+        [
+          {
+            "node": "Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search": {
+      "main": [
+        [
+          {
+            "node": "Retrieved chunks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retrieved chunks": {
+      "main": [
+        [
+          {
+            "node": "Score threshold",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score threshold": {
+      "main": [
+        [
+          {
+            "node": "Build prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build prompt": {
+      "main": [
+        [
+          {
+            "node": "Strict prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Strict prompt": {
+      "main": [
+        [
+          {
+            "node": "LLM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM": {
+      "main": [
+        [
+          {
+            "node": "Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
