@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAG Lab network check</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.4rem; }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: .5rem; border-bottom: 1px solid #ddd; }
+  .pass { color: #0a7a2f; font-weight: 600; } .fail { color: #b00020; font-weight: 600; } .wait { color: #777; }
+  #summary { margin-top: 1.5rem; padding: 1rem; border-radius: 8px; font-size: 1.1rem; }
+  #summary.ok { background: #e3f6e8; } #summary.bad { background: #fde7ea; }
+  code { background: #f2f2f2; padding: 0 .3rem; }
+</style>
+</head>
+<body>
+<h1>RAG Lab network check</h1>
+<p>This page tests whether this computer can use the lab server. It runs by itself.</p>
+<table id="results"></table>
+<div id="summary" class="wait">Running…</div>
+<script>
+const base = location.origin + "/lab-check";
+const rows = document.getElementById("results");
+
+function row(name) {
+  const tr = rows.insertRow();
+  tr.insertCell().textContent = name;
+  const cell = tr.insertCell();
+  cell.className = "wait"; cell.textContent = "…";
+  return (ok, detail) => { cell.className = ok ? "pass" : "fail"; cell.textContent = (ok ? "PASS " : "FAIL ") + (detail || ""); return ok; };
+}
+
+function timeout(ms) { return new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), ms)); }
+
+async function test(name, fn) {
+  const done = row(name);
+  try { return done(true, await Promise.race([fn(), timeout(8000)])); }
+  catch (e) { return done(false, e.message); }
+}
+
+const tests = [
+  ["Server reachable", async () => (await (await fetch(base + "/whoami")).json()).client_ip
+      .replace(/^/, "your IP: ")],
+  ["Latency (10 requests)", async () => {
+    const start = performance.now();
+    for (let i = 0; i < 10; i++) await fetch(base + "/whoami", { cache: "no-store" });
+    const ms = (performance.now() - start) / 10;
+    if (ms > 300) throw new Error(ms.toFixed(0) + " ms average (slow)");
+    return ms.toFixed(0) + " ms average";
+  }],
+  ["WebSocket", () => new Promise((resolve, reject) => {
+    const ws = new WebSocket(base.replace(/^http/, "ws") + "/ws");
+    ws.onopen = () => ws.send("ping");
+    ws.onmessage = (e) => { ws.close(); e.data === "ping" ? resolve("echo ok") : reject(new Error("wrong echo")); };
+    ws.onerror = () => reject(new Error("blocked"));
+  })],
+  ["Server-sent events", () => new Promise((resolve, reject) => {
+    const es = new EventSource(base + "/sse"); let n = 0;
+    es.onmessage = () => { if (++n === 3) { es.close(); resolve("3 events received"); } };
+    es.onerror = () => { es.close(); n === 3 ? resolve("ok") : reject(new Error("stream broken after " + n)); };
+  })],
+  ["n8n ready", async () => {
+    const r = await fetch(location.origin + "/healthz/readiness");
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return "ok";
+  }],
+];
+
+(async () => {
+  let failed = 0;
+  for (const [name, fn] of tests) if (!(await test(name, fn))) failed++;
+  const s = document.getElementById("summary");
+  s.className = failed ? "bad" : "ok";
+  s.textContent = failed
+    ? failed + " check(s) failed. Show this page to the instructor."
+    : "All good. Open " + location.origin + "/ to log in.";
+})();
+</script>
+</body>
+</html>
