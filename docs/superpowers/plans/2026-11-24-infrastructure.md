@@ -1062,12 +1062,13 @@ git commit -m "feat(provisioner): workflow templates and connection-test workflo
 **Files:**
 - Create: `provisioner/lab/provision.py`, `provisioner/tests/fakes.py`, `provisioner/tests/test_provision.py`
 
-Behaviour (spec §2.4, §2.5):
-- `setup()` is idempotent. It ensures the owner exists, then for each account: the user, a valid LiteLLM key, both credentials, and all templates by workflow name. Existing student work is left alone.
-- If an existing user can't log in with the stored password (state file lost), the user is deleted and recreated, and a loud log line is written.
-- If the account's LiteLLM key had to be regenerated, the account is wiped first (its credentials would hold a dead key).
-- `reset(names)` wipes the named accounts (workflows, credentials, Qdrant collection) and re-provisions them.
-- `revoke_keys()` deletes all virtual keys in LiteLLM and clears them from state.
+Behaviour (spec §2.4, §2.5). **Revised after code review and live checks; the code on the branch is authoritative, and the code blocks below are the original first draft.**
+- `setup()` is idempotent and **never deletes student work**. It ensures the owner exists, then for each account: the user, a valid LiteLLM key (saved immediately), both credentials, and all templates by workflow name. Each account logs in at most once per run (n8n allows 5 logins per minute per email).
+- "Lab AI" and "Vector DB" are **PATCHed in place on every run** with the current key and URL, keeping the credential ids. That makes setup self-healing after a lost key, `revoke-keys` or a crash.
+- A user is recreated only on a 401 with lost state (the stored `n8n_user_id` is missing or doesn't match), and this is logged loudly. A 401 with a matching id means the student changed their password: the account is skipped and reported, not deleted.
+- Each account is processed independently. Failures are logged, the run continues, and `ProvisionError` lists the failed accounts at the end (exit code 1).
+- `reset(names)` ensures a valid key, then wipes the named accounts (active and archived workflows, credentials, Qdrant collection) and re-provisions them. If login fails with 401, the user is recreated through the owner.
+- `revoke_keys()` deletes all virtual keys in LiteLLM one at a time and clears them from state.
 
 - [ ] **Step 1: Create the in-memory fakes `provisioner/tests/fakes.py`**
 
