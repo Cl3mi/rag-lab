@@ -1,3 +1,5 @@
+import pytest
+
 from legacy_layout import layout_paragraph
 
 
@@ -46,3 +48,9 @@ def test_never_splits_words_with_hyphen():
 def test_overlong_word_on_empty_line_is_kept():
     lines = layout_paragraph("Donaudampfschiff", 5, len, no_hyphenation)
     assert lines == [("Donaudampfschiff", False)]
+
+
+@pytest.mark.parametrize("word", ["~wörter", "Pass~", "Pa~ss~wörter", "~"])
+def test_malformed_forced_split_raises_naming_the_word(word):
+    with pytest.raises(ValueError, match=word):
+        layout_paragraph("xx " + word, 20, len, no_hyphenation)

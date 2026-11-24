@@ -1,0 +1,32 @@
+from pypdf import PdfReader
+
+from render_legacy import PRODUCER, render_legacy_pdf
+
+SOURCE = """# Titel
+
+## Abschnitt
+
+""" + " ".join(["Wort"] * 900) + " Pass~wörter " + " ".join(["Satz"] * 900)
+
+
+def test_renders_pages_with_running_head_page_numbers_and_producer(tmp_path):
+    out = render_legacy_pdf(SOURCE, tmp_path / "x.pdf", running_head="Kopfzeile Export", title="Titel")
+    reader = PdfReader(out)
+    assert len(reader.pages) >= 2
+    texts = [p.extract_text() for p in reader.pages]
+    assert all("Kopfzeile Export" in t for t in texts)
+    assert "- 1 -" in texts[0] and "- 2 -" in texts[1]
+    assert reader.metadata.producer == PRODUCER == "WikiPro 4.2 PDF Export"
+    assert reader.metadata.title == "Titel"
+
+
+def test_forced_split_is_visible_in_extracted_text(tmp_path):
+    out = render_legacy_pdf(SOURCE, tmp_path / "x.pdf", running_head="K", title="T")
+    text = "\n".join(p.extract_text() for p in PdfReader(out).pages)
+    assert "Pass-\nwörter" in text
+
+
+def test_output_is_deterministic(tmp_path):
+    a = render_legacy_pdf(SOURCE, tmp_path / "a.pdf", running_head="K", title="T").read_bytes()
+    b = render_legacy_pdf(SOURCE, tmp_path / "b.pdf", running_head="K", title="T").read_bytes()
+    assert a == b

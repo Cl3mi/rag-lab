@@ -23,7 +23,9 @@ def layout_paragraph(text: str, max_width: float, measure: Measure, hyphenate: H
 
     for word in text.split():
         if FORCED in word:
-            prefix, rest = word.split(FORCED, 1)
+            prefix, _, rest = word.partition(FORCED)
+            if not prefix or not rest or FORCED in rest:
+                raise ValueError(f"malformed forced split in word {word!r}: need exactly one '~' between two non-empty parts")
             if current and width(current + [prefix + "-"]) > max_width:
                 flush(True)
             current.append(prefix + "-")
