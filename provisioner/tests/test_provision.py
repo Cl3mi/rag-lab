@@ -224,3 +224,45 @@ def test_reset_after_revoke_issues_fresh_key(env):
     acc = store.get("student01")
     assert acc.litellm_key in litellm.keys
     assert creds_of(server, acc.email)[CRED_LAB_AI]["data"]["apiKey"] == acc.litellm_key
+
+
+def test_reset_recovers_account_with_changed_password(env):
+    prov, server, _, _, store = env
+    prov.setup()
+    acc = store.get("student05")
+    server.users[acc.email]["password"] = "x"
+    prov.reset(["student05"])
+    server.client().login(acc.email, acc.password)  # raises if the stored password does not work
+    assert [w["name"] for w in server.workflows[acc.email].values()] == ["00 Connection test"]
+    assert any("login failed - user recreated" in m for m in LOG)
+
+
+def test_reset_recreates_missing_user(env):
+    prov, server, _, _, store = env
+    prov.setup()
+    acc = store.get("student06")
+    del server.users[acc.email]
+    prov.reset(["student06"])
+    server.client().login(acc.email, acc.password)
+    assert len(server.workflows[acc.email]) == 1
+
+
+def test_reset_login_429_raises_and_deletes_nothing(env):
+    prov, server, *_ = env
+    prov.setup()
+    email = "student01@lab.local"
+    server.fail_login[email] = 429
+    with pytest.raises(N8nError):
+        prov.reset(["student01"])
+    assert server.deleted == []
+
+
+def test_setup_updates_vector_db_credential_every_run(env):
+    prov, server, _, _, store = env
+    prov.setup()
+    acc = store.get("student01")
+    vid = cred_id(server, acc.email, CRED_VECTOR_DB)
+    server.credentials[acc.email][vid]["data"]["apiKey"] = "stale"
+    prov.setup()
+    assert cred_id(server, acc.email, CRED_VECTOR_DB) == vid
+    assert creds_of(server, acc.email)[CRED_VECTOR_DB]["data"]["apiKey"] == "qk"

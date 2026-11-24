@@ -48,8 +48,20 @@ class Provisioner:
 
     def reset(self, names: list[str]) -> None:
         accounts = [self.store.get(name) for name in names]  # KeyError on unknown names before touching anything
+        owner = None  # opened lazily, once per call
         for acc in accounts:
-            session = self._session(acc)
+            try:
+                session = self._session(acc)
+            except N8nError as exc:
+                if exc.status_code != 401:
+                    raise
+                # Password changed or user missing: reset is the documented way out, so recreate the user.
+                owner = owner or self._owner_session()
+                existing = next((u for u in owner.list_users() if u["email"] == acc.email), None)
+                if existing:
+                    owner.delete_user(existing["id"])
+                self.log(f"!! {acc.name}: login failed - user recreated")
+                session = self._create_user(owner, acc)
             self._ensure_key(acc)  # before wiping, so the new credential gets a valid key
             self.store.save()
             self._wipe(session, acc)
@@ -96,17 +108,20 @@ class Provisioner:
                 self.log(f"!! {acc.name}: stored password does not work (state file lost?) - recreating user")
         if existing:
             owner.delete_user(existing["id"])
+        return self._create_user(owner, acc)
+
+    def _create_user(self, owner, acc: Account):
         token = owner.invite(acc.email)
         first, last = acc.display_name
         acc.n8n_user_id = owner.accept_invitation(token, first, last, acc.password)
+        self.store.save()
         self.log(f"{acc.name}: user created")
         return self._session(acc)
 
-    def _ensure_key(self, acc: Account) -> bool:
+    def _ensure_key(self, acc: Account) -> None:
         if acc.litellm_key and self.litellm.key_is_valid(acc.litellm_key):
-            return False
+            return
         acc.litellm_key = self.litellm.generate_key(acc.name)
-        return True
 
     def _ensure_content(self, session, acc: Account) -> None:
         creds = {c["name"]: c["id"] for c in session.list_credentials()}
@@ -116,9 +131,11 @@ class Provisioner:
             session.update_credential(creds[CRED_LAB_AI], CRED_LAB_AI, "openAiApi", lab_ai)
         else:
             creds[CRED_LAB_AI] = session.create_credential(CRED_LAB_AI, "openAiApi", lab_ai)
-        if CRED_VECTOR_DB not in creds:
-            creds[CRED_VECTOR_DB] = session.create_credential(
-                CRED_VECTOR_DB, "qdrantApi", {"qdrantUrl": self.settings.qdrant_url, "apiKey": self.settings.qdrant_api_key})
+        vector_db = {"qdrantUrl": self.settings.qdrant_url, "apiKey": self.settings.qdrant_api_key}
+        if CRED_VECTOR_DB in creds:
+            session.update_credential(creds[CRED_VECTOR_DB], CRED_VECTOR_DB, "qdrantApi", vector_db)
+        else:
+            creds[CRED_VECTOR_DB] = session.create_credential(CRED_VECTOR_DB, "qdrantApi", vector_db)
 
         values = {
             "__LAB_AI_CRED_ID__": creds[CRED_LAB_AI],

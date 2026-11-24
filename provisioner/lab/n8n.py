@@ -72,7 +72,6 @@ class N8nClient:
                     raise
                 self._sleep(exc.retry_after or 61)
 
-
     def list_users(self) -> list[dict]:
         data = self._call("GET", "/rest/users", params={"take": 100})
         if not isinstance(data, dict):
