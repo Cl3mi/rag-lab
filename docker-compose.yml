@@ -1,0 +1,7 @@
+name: rag-lab
+services:
+  provisioner:
+    build: ./provisioner
+    profiles: ["tools"]
+    volumes:
+      - ./workflows:/workflows:ro
