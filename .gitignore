@@ -1,0 +1,6 @@
+.env
+state/*
+!state/.gitkeep
+__pycache__/
+.pytest_cache/
+*.pyc
