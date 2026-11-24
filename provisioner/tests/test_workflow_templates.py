@@ -97,3 +97,28 @@ def test_chat_wiring_order():
              "Strict prompt", "LLM", "Answer"]
     for a, b in zip(chain, chain[1:]):
         assert follows(a) == [b]
+
+
+@pytest.mark.parametrize("name,slug", [("03 Chunk inspector", "chunks"), ("05 Results", "results")])
+def test_page_workflows_are_webhooks_without_sub_workflows(name, slug):
+    n = nodes(name)
+    hook = n["Open page"]
+    assert hook["parameters"]["path"] == f"student03/{slug}"
+    assert hook["webhookId"] == f"student03-{slug}"
+    assert hook["parameters"]["httpMethod"] == "GET"
+    assert hook["parameters"]["responseMode"] == "responseNode"
+    assert not [x for x in n.values() if x["type"] == "n8n-nodes-base.executeWorkflow"]
+    assert "text/html" in json.dumps(n["Show page"]["parameters"])
+    assert not any(x.get("disabled") for x in n.values())
+
+
+def test_chunks_page_reads_the_account_collection():
+    read = nodes("03 Chunk inspector")["Read chunks"]
+    assert "collections/student03/points/scroll" in read["parameters"]["url"]
+    assert read["parameters"]["options"]["response"]["response"]["neverError"] is True
+
+
+def test_results_page_reads_the_runs_table_and_survives_an_empty_table():
+    read = nodes("05 Results")["Read runs"]
+    assert read["parameters"]["dataTableId"]["value"] == "t1"
+    assert read["alwaysOutputData"] is True
