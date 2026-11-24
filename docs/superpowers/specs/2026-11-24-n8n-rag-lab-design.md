@@ -96,7 +96,7 @@ The university API key lives only in `.env` on the tower, never in git (`.env.ex
 | `show-access.sh` | Detects the current tower IP(s), prints the URL and a large terminal QR code, writes `access.png` for slides. |
 | `check.sh` | Smoke test of the stack (see §5). |
 | `diagnose-network.sh` | Network diagnostics on the tower (see §2.7). |
-| `handouts.sh` | Generates printable access cards (PDF), one per account. |
+| `handouts.sh` | Generates a printable HTML page with the access cards, one per account. |
 
 ### 2.6 Distribution
 
@@ -199,7 +199,7 @@ retrieval breaks, and a sticky note explains why.
 ## 5. Testing and acceptance
 
 `check.sh` must pass before the lecture. It verifies:
-1. All containers are healthy and both GPUs are visible.
+1. All containers running and services ready.
 2. LiteLLM completes a chat request (uni API) and an embedding request (Ollama).
 3. Each of the 10 accounts can log in, run ① and get an answer from ②.
 4. **Answer-key regression:** in the naive state, every module's test questions fail in the expected

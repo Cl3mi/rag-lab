@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Code blocks in this plan are first drafts; the code on the branch is authoritative.** Known-wrong drafts: Task 11 LiteLLM `ollama/` embedding routes (n8n gets garbage vectors - use `openai/<model>` via Ollama's /v1), Task 14 GPU probe without `--entrypoint nvidia-smi`.
+
 **Goal:** One git repo that brings up the complete RAG lab stack (n8n + LiteLLM + Ollama + Qdrant + Docling + Caddy) on the tower with `./setup.sh`, provisions 10 isolated n8n accounts with ready-made credentials, and ships scripts to reset accounts, check the stack and diagnose the network.
 
 **Architecture:** Docker Compose runs all services; Caddy on port 80 is the only entry point for students. A Python "provisioner" container (Compose profile `tools`) talks to the services over the internal network and does all account and credential work through their HTTP APIs. Thin bash scripts in the repo root wrap Compose and the provisioner, and host-only checks (interfaces, firewall, GPUs) live in bash. Spec: `docs/superpowers/specs/2026-11-24-n8n-rag-lab-design.md` (§2, §5).
@@ -3230,10 +3232,12 @@ git commit -m "docs: instructor runbook"
 | §2.5 setup / reset / show-access / check / diagnose / handouts | 7, 9, 14–17 |
 | §2.6 one repo, `.env`, CPU fallback | 1, 11, 14 |
 | §2.7 diagnose script, `/lab-check` page, load test | 8, 12, 17 |
-| §5 items 1–3 + load | 8, 15 |
+| §5 items 1–3 + load | 8, 15 (item 3 only for login, credentials and key; running ① and ② per account is deferred to sub-project 3, together with item 4) |
 | §5 item 4 (answer-key regression) | **Sub-project 3** (needs documents + RAG workflows) |
 | revoke keys after lecture | 7, 15 |
 
 Deliberate deviations from the spec (noted for the spec's next revision):
 - Qdrant collections are **not** created up front. n8n's Qdrant node creates them on first insert with the right vector size for the chosen embedding model (bge-m3 = 1024, nomic = 768). Pre-creating would fix the size and break switching models.
+- Handouts are HTML (printed from the browser), not PDF.
+- The load test reports the total time per account run (embed + chat), not per step.
 - There is no separate budget limit on virtual keys, because the uni quota is very high (instructor decision).
