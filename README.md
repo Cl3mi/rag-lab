@@ -68,6 +68,8 @@ printed password (and deletes that student's work).
      run `./setup.sh`, then test again.
 4. Log in on a room PC as `tutor01@lab.local`, open **00 Connection test**, click **Execute workflow**. All nodes must turn green.
 5. `./check.sh --load`. Note the load summary time.
+   Then `./check.sh --rag` (RAG regression on the hidden `ragcheck` account, a few minutes). It must end without
+   FAIL; note the metrics table. With the real uni model the WARN lines (correctness, q09) should disappear.
 6. Repeat 1-4 with **our own WiFi router** (fallback), see below. `/lab-check` must also be green on one personal
    laptop/phone connected to the fallback WiFi (the same WebSocket/SSE hint applies).
 7. `./reset.sh --all` so everyone starts clean. Then `./handouts.sh` and print the cards.
@@ -94,6 +96,7 @@ Pick an address outside the router's DHCP range (see the router admin page).
 | Show URL + QR code | `./show-access.sh` |
 | Tower IP changed | `./show-access.sh --apply` (then reprint/re-show the QR code) |
 | A student broke their account | `./reset.sh student03` (or give them a tutor account) |
+| Do the RAG workflows still work end to end? | `./check.sh --rag` |
 | Is everything OK? | `./check.sh` |
 | Rebuild the document corpus (only after changing `corpus/`) | `./corpus/build.sh` (needs the running stack) |
 | Look at the vector database | `http://<tower>:6333/dashboard` (API key: `QDRANT_API_KEY` in `.env`) |
@@ -115,6 +118,49 @@ Pick an address outside the router's DHCP range (see the router admin page).
 tower needs no build). Each carries one real-world RAG problem; `corpus/golden-set.yaml` has the evaluation
 questions with instructor notes. Details: `docs/superpowers/specs/2026-11-24-document-corpus-design.md`.
 
+## RAG workflows
+
+Every account gets six workflows (details: `docs/superpowers/specs/2026-11-24-rag-workflows-design.md`):
+
+| Workflow | What it is |
+|---|---|
+| 00 Connection test | Checks the account's credentials |
+| 01 Index documents | Reads `/lab/docs`, extracts, chunks, embeds into the account's Qdrant collection (cleared on every run) |
+| 02 Chat | Chat with the documents; the answer lists its sources ("📎 Quellen") |
+| 03 Chunk inspector | Page `http://<tower>/webhook/<account>/chunks`: what is stored, boilerplate in red |
+| 04 Evaluate | Runs the 9 golden questions through 02 Chat and saves a labelled run |
+| 05 Results | Page `http://<tower>/webhook/<account>/results`: all runs and the latest run per question |
+
+The workflows start **naive**. Fixes are deactivated nodes; students select one and press `D`, then re-index (01) and
+re-evaluate (04, after changing the run label). 01: *Remove boilerplate*, *Format fix*, *Rows as records*, *Use Docling*.
+02: *Score threshold* (0.55), *Strict prompt*. The page URLs are also on the handout cards. The hidden account
+`ragcheck` is used only by `./check.sh --rag` and never appears on the cards.
+
+## Running the lecture
+
+1. Everyone runs **01 Index documents** unchanged, chats a little in **02 Chat** (button *Open chat*), then opens the
+   chunk inspector: headers/footers in red, words split at line ends (`Pass-` / `wörter`), the Excel sheet as one CSV blob.
+2. **04 Evaluate** with label `naive`, then open the results page.
+3. One fix at a time, on the simple parser: Remove boilerplate → Format fix → Rows as records → Score threshold +
+   Strict prompt. Each time: save, re-run 01 (for 01 fixes), change the label in 04's *Run label*, run 04.
+   *Save 02 Chat before running 04* — Evaluate uses the saved version of Chat.
+4. Reveal: one document is an outdated version of another (`Reisekosten-Richtlinie_2023.pdf`). Students exclude it in
+   01's *Read files* with `/lab/docs/{IT-*,Mitarbeiter*,Projekt-*,*_2025*}` (n8n's file selector does not support `!(…)`).
+5. Enable **Use Docling**: a better parser fixes several problems at once (also headers/footers). Discuss what is still
+   imperfect in the inspector (`&amp;`, ` · · ·` in table cells).
+
+Measured on the dev stack (simple fixes = Remove boilerplate, Format fix, Rows as records; fixed states also exclude
+the 2023 file; mock LLM, so correctness and faithfulness are 0 here — measure them on the tower with `./check.sh --rag`):
+
+| State | Top-1 hit rate | Context noise | Notes |
+|---|---|---|---|
+| naive | 7/8 | 9 % | q05's best chunk comes from the 2023 file |
+| simple + fixes | 8/8 | 0 % | |
+| Docling + Rows as records | 8/8 | 0 % | index ~45 s on CPU |
+
+Format fix and Rows as records do not move these metrics (with five documents retrieval is easy); their effect is
+visible in the chunk inspector and in the answers.
+
 ## After the lecture
 
 `./revoke-keys.sh` (students lose model access). Before the next course run: `./setup.sh` (new keys) and `./reset.sh --all`.
@@ -133,6 +179,14 @@ questions with instructor notes. Details: `docs/superpowers/specs/2026-11-24-doc
   which is slower; alternatively switch `DOCLING_IMAGE` in `.env`.
 
 ## Troubleshooting
+
+- **Results did not change after a fix:** 01 not re-run after an index fix, or 02 Chat not saved before running 04.
+- **Chat finds nothing / wrong chunks:** the embedding model in 01 (*Embeddings*) and 02 (*Embed question*) must be the
+  same. A file pattern that matches nothing in *Read files* also leaves an empty index (01 still succeeds).
+- **A page returns 404:** `./setup.sh` publishes the pages again (it never overwrites student work).
+- **n8n sees no files in `/lab/docs`** (01 fails at *Read files*: "No file(s) found") after `lab/` was deleted and
+  re-created on the host (e.g. by a git operation): the container still holds the old directory.
+  `docker compose ... restart n8n` (no `down`) re-attaches it.
 
 - `/lab-check` does not load from room PCs, but works on the tower: if the campus network uses 172.17-172.31.x.x,
   Docker's bridge networks can collide with it. Fix: set `default-address-pools` in `/etc/docker/daemon.json`

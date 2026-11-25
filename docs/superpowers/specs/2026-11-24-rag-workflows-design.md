@@ -1,7 +1,7 @@
 # RAG Workflows — Design Spec (sub-project 3)
 
 **Date:** 2026-11-24
-**Status:** Approved in brainstorming, pending written-spec review
+**Status:** Approved; implemented on branch rag-workflows
 **Parent spec:** `2026-11-24-n8n-rag-lab-design.md` (replaces its §4 and §5)
 **Inputs:** `2026-11-24-document-corpus-design.md` (corpus, golden set, §7 constraints)
 
@@ -88,7 +88,7 @@ standard pattern and is fixed in the plan.
 
 ```
 Chat trigger ─────────────┐
-When called by Evaluate ──┴▶ Question ─▶ Embed question ─▶ Search (top_k = 5) ─▶ Retrieved chunks ─▶ [Score threshold]░ ─▶ Build prompt ─▶ [Strict prompt]░ ─▶ LLM ─▶ Answer + sources
+When called by Evaluate ──┴▶ Question ─▶ Embed question ─▶ Search (top_k = 5) ─▶ Retrieved chunks ─▶ [Score threshold]░ ─▶ Build prompt ─▶ [Strict prompt]░ ─▶ LLM ─▶ Answer
 ```
 
 | Node | Start | Behaviour |
@@ -100,7 +100,7 @@ When called by Evaluate ──┴▶ Question ─▶ Embed question ─▶ Searc
 | Build prompt | on | Code: one item with the question, the chunks and the naive system prompt "Beantworte die Frage anhand des Kontexts." plus the numbered context. |
 | **Strict prompt** | off | Set node: overwrites the system prompt with "Antworte ausschließlich anhand des Kontexts. Steht die Antwort nicht im Kontext, sage, dass die Dokumente dazu keine Information enthalten. Nenne das Quelldokument." |
 | LLM | on | HTTP POST `<litellm>/v1/chat/completions` with "Lab AI", model `uni-gpt` (`__CHAT_MODEL__`), temperature 0.2. Plain HTTP like the embedding call, so students see the exact request. |
-| Answer + sources | on | Returns `output` (the chat reply: answer, then a "📎 Quellen" block with one line per chunk: document, score, first 300 characters) plus the structured fields `answer` and `sources[]` (`source`, `score`, `text`) for Evaluate. |
+| Answer | on | Returns `output` (the chat reply: answer, then a "📎 Quellen" block with one line per chunk: document, score, first 300 characters) plus the structured fields `answer` and `sources[]` (`source`, `score`, `text`) for Evaluate. |
 
 Students must **save** Chat before running Evaluate, because Evaluate runs the saved draft (§2).
 A sticky note in 04 says so.
@@ -122,9 +122,8 @@ Plain HTML and inline CSS, no external assets.
 ## 7. 04 Evaluate
 
 ```
-Start ─▶ Run label ─▶ Golden set ─▶ Loop over questions ─▶ Call Chat (02) ─▶ Score question ─┐
-                                          ▲─────────────────────────────────────────────────┘
-                                   (done) ─▶ Judge (LLM) ─▶ Summarise run ─▶ Save run (Data Table)
+Start ─▶ Run label ─▶ Golden set ─▶ Call Chat (02, once per question) ─▶ Add question (merge by position)
+      ─▶ Score question ─▶ Judge request ─▶ Judge (LLM) ─▶ Summarise run ─▶ Save run (Data Table)
 ```
 
 - **Run label:** a Set node with `label`, which the student edits (`naive`, `+boilerplate`, …).
