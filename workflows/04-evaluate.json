@@ -1,0 +1,363 @@
+{
+  "name": "04 Evaluate",
+  "nodes": [
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000401",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000402",
+      "name": "Run label",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c0a1e3f0-0000-4000-8000-000000000491",
+              "name": "label",
+              "value": "naive",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000403",
+      "name": "Golden set",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// The golden questions (answers are checked automatically).\nreturn __GOLDEN_SET__.map((q) => ({ json: q }));"
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000404",
+      "name": "Call Chat",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        660,
+        -80
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "__CHAT_WORKFLOW_ID__"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000405",
+      "name": "Add question",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000406",
+      "name": "Score question",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "__CODE_SCORE_QUESTION__"
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000407",
+      "name": "Judge request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "__CODE_JUDGE_REQUEST__"
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000408",
+      "name": "Judge",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1540,
+        0
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "__LAB_AI_CRED_ID__",
+          "name": "Lab AI"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "__LITELLM_URL__/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { ...$json, model: \"__CHAT_MODEL__\" } }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000409",
+      "name": "Summarise run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "__CODE_SUMMARISE_RUN__"
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000410",
+      "name": "Save run",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1980,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "__RUNS_TABLE_ID__"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000411",
+      "name": "Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -600
+      ],
+      "parameters": {
+        "width": 520,
+        "height": 340,
+        "content": "## 🧪 04 Evaluate (__ACCOUNT__)\nAsks **02 Chat** the 9 golden questions, scores every answer and saves the run with four metrics. Compare runs on the results page.\n\nRun **01 Index documents** first.\n1. **Save 02 Chat** first: Evaluate runs its saved version.\n2. Change the label in **Run label** (e.g. `+boilerplate`).\n3. Click **Execute workflow** (about a minute), then open the results page."
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000412",
+      "name": "Links",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -240
+      ],
+      "parameters": {
+        "width": 520,
+        "height": 140,
+        "content": "### 🔗 Links\n[Chunk inspector](/webhook/__ACCOUNT__/chunks) – what is stored in Qdrant\n\n[Open the evaluation results](/webhook/__ACCOUNT__/results) – scores of your 04 Evaluate runs"
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000413",
+      "name": "Note: Run label",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        140,
+        180
+      ],
+      "parameters": {
+        "width": 300,
+        "height": 200,
+        "color": 3,
+        "content": "### 🏷️ Run label\nChange the label **before every run**, e.g. `+boilerplate`, so you can tell the runs apart.\n\n**Save 02 Chat first** – Evaluate runs its saved version."
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000414",
+      "name": "Note: Metrics",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        -460
+      ],
+      "parameters": {
+        "width": 640,
+        "height": 300,
+        "content": "### 📏 The four metrics\n**Top-1 hit rate:** share of the questions q01–q08 (q09 has no answer in the documents) where the best-ranked chunk comes from the right document and contains the answer.\n**Correctness:** the answer contains the expected keywords (the unanswerable question: it says the documents don't contain the answer).\n**Faithfulness:** an LLM judge finds every statement of the answer in the retrieved chunks.\n**Context noise:** share of header/footer/page-number text in the retrieved chunks – lower is better."
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Run label",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run label": {
+      "main": [
+        [
+          {
+            "node": "Golden set",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Golden set": {
+      "main": [
+        [
+          {
+            "node": "Call Chat",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Add question",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Call Chat": {
+      "main": [
+        [
+          {
+            "node": "Add question",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add question": {
+      "main": [
+        [
+          {
+            "node": "Score question",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score question": {
+      "main": [
+        [
+          {
+            "node": "Judge request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Judge request": {
+      "main": [
+        [
+          {
+            "node": "Judge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Judge": {
+      "main": [
+        [
+          {
+            "node": "Summarise run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarise run": {
+      "main": [
+        [
+          {
+            "node": "Save run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

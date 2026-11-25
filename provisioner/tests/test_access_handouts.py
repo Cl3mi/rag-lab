@@ -30,3 +30,10 @@ def test_handouts_escape_html_in_passwords():
     acc = Account("student01", "s@lab.local", '<b>&"')
     html = render_handouts("http://x/", [acc])
     assert "<b>" not in html and "&lt;b&gt;&amp;&quot;" in html
+
+
+def test_handouts_list_page_urls_per_account():
+    store = AccountStore({}, "lab.local", random.Random(1))
+    html = render_handouts("http://10.0.0.5/", store.accounts())
+    assert "http://10.0.0.5/webhook/student03/chunks" in html
+    assert "http://10.0.0.5/webhook/tutor02/results" in html

@@ -1,0 +1,149 @@
+{
+  "name": "05 Results",
+  "nodes": [
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000501",
+      "name": "Open page",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "__ACCOUNT__-results",
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "__ACCOUNT__/results",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "name": "Read runs",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "__RUNS_TABLE_ID__"
+        },
+        "returnAll": true
+      },
+      "id": "c0a1e3f0-0000-4000-8000-000000000502",
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000503",
+      "name": "Build page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "__CODE_RESULTS_PAGE__"
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000504",
+      "name": "Show page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000505",
+      "name": "Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -460
+      ],
+      "parameters": {
+        "content": "## 📊 05 Results (__ACCOUNT__)\nCompares your 04 Evaluate runs: one row per run (label, four metrics) and, for every question, how it was answered in the latest run.\n\nThis workflow is published: open **[/webhook/__ACCOUNT__/results](/webhook/__ACCOUNT__/results)** in the browser. The page shows every run and, per question, only the **latest run**: evaluate again, then reload.\n\nChange the label before every run so you can tell the runs apart.",
+        "width": 520,
+        "height": 260
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000506",
+      "name": "Links",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -180
+      ],
+      "parameters": {
+        "content": "### 🔗 Links\n[Chunk inspector](/webhook/__ACCOUNT__/chunks) – what is stored in Qdrant\n\n[Open the evaluation results](/webhook/__ACCOUNT__/results) – this page",
+        "width": 520,
+        "height": 140
+      }
+    }
+  ],
+  "connections": {
+    "Open page": {
+      "main": [
+        [
+          {
+            "node": "Read runs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read runs": {
+      "main": [
+        [
+          {
+            "node": "Build page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build page": {
+      "main": [
+        [
+          {
+            "node": "Show page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

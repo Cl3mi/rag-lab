@@ -54,3 +54,14 @@ for f in "${FILES[@]}"; do cp "$OUT/$f" "$staging/$f"; done
 mkdir -p "$LAB_ROOT/lab/docs"
 for f in "${FILES[@]}"; do mv -f "$staging/$f" "$LAB_ROOT/lab/docs/$f"; done
 pass "copied ${#FILES[@]} files to lab/docs/"
+
+# Runs on every build (after extraction), independent of whether lab/docs/ changed.
+section "Workflow test fixtures"
+FIX="$LAB_ROOT/workflows/tests/fixtures"
+mkdir -p "$FIX"
+compose exec -T n8n node --input-type=module -e "$(cat "$CORPUS/build/extract-sheet.mjs")" \
+  < "$OUT/Projekt-Wissensdatenbank.xlsx" > "$FIX/Projekt-Wissensdatenbank.rows.json" \
+  || die "sheet extraction failed"
+docker run --rm --user "$(id -u):$(id -g)" -v "$CORPUS:/corpus" -v "$FIX:/fixtures" "$IMAGE" \
+  python export_fixtures.py /corpus/out/extract /fixtures || die "fixture export failed"
+pass "fixtures in workflows/tests/fixtures/"

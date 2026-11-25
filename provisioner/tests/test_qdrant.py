@@ -29,3 +29,19 @@ def test_delete_collection_raises_qdrant_error():
 
     with pytest.raises(QdrantError):
         QdrantClient("http://q", "qk", transport=httpx.MockTransport(handler)).delete_collection("x")
+
+
+def test_sources_pages_through_scroll():
+    import json
+    pages = {None: ([{"payload": {"metadata": {"source": "a.pdf"}}}, {"payload": {"metadata": {"source": "b.pdf"}}}], 7),
+             7: ([{"payload": {"metadata": {"source": "a.pdf"}}}, {"payload": {}}], None)}
+
+    def handler(request):
+        assert request.url.path == "/collections/ragcheck/points/scroll"
+        body = json.loads(request.content)
+        assert body["with_payload"] == ["metadata"]
+        points, nxt = pages[body.get("offset")]
+        return httpx.Response(200, json={"result": {"points": points, "next_page_offset": nxt}})
+
+    client = QdrantClient("http://q", "qk", transport=httpx.MockTransport(handler))
+    assert client.sources("ragcheck") == {"a.pdf", "b.pdf"}

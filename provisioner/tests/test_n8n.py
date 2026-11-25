@@ -199,3 +199,104 @@ def test_delete_archived_workflow_skips_archive_call():
 
     make_client(handler).delete_workflow("w1", archived=True)
     assert calls == [("DELETE", "/rest/workflows/w1")]
+
+
+def test_data_table_calls():
+    calls = []
+
+    def handler(request):
+        calls.append((request.method, request.url.path, json.loads(request.content) if request.content else None))
+        if request.url.path == "/rest/projects/personal":
+            return httpx.Response(200, json={"data": {"id": "P1"}})
+        if request.method == "GET" and request.url.path.endswith("/rows"):
+            return httpx.Response(200, json={"data": {"count": 1, "data": [{"label": "naive"}]}})
+        if request.method == "GET":
+            return httpx.Response(200, json={"data": {"count": 1, "data": [{"id": "T1", "name": "Evaluation runs"}]}})
+        if request.method == "POST":
+            return httpx.Response(200, json={"data": {"id": "T2"}})
+        return httpx.Response(200, json={"data": True})
+
+    c = make_client(handler)
+    assert c.personal_project_id() == "P1"
+    assert c.list_data_tables("P1") == [{"id": "T1", "name": "Evaluation runs"}]
+    assert c.create_data_table("P1", "Evaluation runs", [{"name": "label", "type": "string"}]) == "T2"
+    assert c.list_data_table_rows("P1", "T1") == [{"label": "naive"}]
+    c.delete_data_table("P1", "T1")
+    assert calls[2] == ("POST", "/rest/projects/P1/data-tables",
+                        {"name": "Evaluation runs", "columns": [{"name": "label", "type": "string"}]})
+    assert calls[-1][:2] == ("DELETE", "/rest/projects/P1/data-tables/T1")
+
+
+def test_workflow_update_activate_run_and_execution():
+    calls = []
+
+    def handler(request):
+        calls.append((request.method, request.url.path, json.loads(request.content) if request.content else None))
+        if request.url.path.endswith("/run"):
+            return httpx.Response(200, json={"data": {"executionId": "42"}})
+        if request.url.path.startswith("/rest/executions/"):
+            return httpx.Response(200, json={"data": {"status": "success", "data": "[]"}})
+        return httpx.Response(200, json={"data": {"id": "W1", "versionId": "v2", "active": True}})
+
+    c = make_client(handler)
+    assert c.get_workflow("W1")["versionId"] == "v2"
+    c.update_workflow("W1", {"nodes": [1], "connections": {}, "versionId": "v1", "name": "x"})
+    c.activate_workflow("W1", "v2")
+    assert c.run_workflow("W1", "Start") == "42"
+    assert c.get_execution("42")["status"] == "success"
+    assert calls[1] == ("PATCH", "/rest/workflows/W1", {"nodes": [1], "connections": {}, "versionId": "v1"})
+    assert calls[2] == ("POST", "/rest/workflows/W1/activate", {"versionId": "v2"})
+    assert calls[3] == ("POST", "/rest/workflows/W1/run", {"triggerToStartFrom": {"name": "Start"}})
+
+
+def test_delete_workflow_retries_409_after_archiving():
+    calls, sleeps = [], []
+
+    def handler(request):
+        calls.append((request.method, request.url.path))
+        if request.method == "DELETE" and calls.count(("DELETE", request.url.path)) <= 2:
+            return httpx.Response(409, json={"message": "still active"})
+        return httpx.Response(200, json={"data": True})
+
+    client = N8nClient("http://n8n", transport=httpx.MockTransport(handler), sleep=sleeps.append)
+    client.delete_workflow("W1")
+    assert [m for m, _ in calls] == ["POST", "DELETE", "DELETE", "DELETE"]
+    assert sleeps == [1, 1]
+
+
+def test_delete_workflow_gives_up_after_10_conflicts():
+    deletes, sleeps = [], []
+
+    def handler(request):
+        if request.method == "DELETE":
+            deletes.append(1)
+            return httpx.Response(409, json={"message": "still active"})
+        return httpx.Response(200, json={"data": True})
+
+    client = N8nClient("http://n8n", transport=httpx.MockTransport(handler), sleep=sleeps.append)
+    with pytest.raises(N8nError) as exc:
+        client.delete_workflow("W1")
+    assert exc.value.status_code == 409
+    assert len(deletes) == 10 and len(sleeps) == 9
+
+
+def test_list_data_table_rows_pages_sorted_newest_first_until_count():
+    queries = []
+
+    def handler(request):
+        queries.append(dict(request.url.params))
+        skip = int(request.url.params["skip"])
+        rows = [{"id": i} for i in range(skip, min(skip + 250, 300))]
+        return httpx.Response(200, json={"data": {"count": 300, "data": rows}})
+
+    rows = make_client(handler).list_data_table_rows("P", "T")
+    assert len(rows) == 300
+    assert queries == [{"take": "250", "skip": "0", "sortBy": "run_at:desc"},
+                       {"take": "250", "skip": "250", "sortBy": "run_at:desc"}]
+
+
+def test_list_data_table_rows_stops_on_empty_page():
+    def handler(request):
+        return httpx.Response(200, json={"data": {"count": 5, "data": []}})
+
+    assert make_client(handler).list_data_table_rows("P", "T") == []

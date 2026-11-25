@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from lab.templates import TemplateError, load_templates, render
+from lab.templates import TemplateError, code_placeholder, load_code, load_golden_set, load_templates, render
 
 TEMPLATE = json.dumps({
     "name": "Demo",
@@ -49,3 +49,28 @@ def test_shipped_connection_test_template_renders():
 def test_render_json_escapes_substituted_values():
     wf = render(TEMPLATE, {"__COLLECTION__": 'a"b\\c', "__LAB_AI_CRED_ID__": "c1"})
     assert wf["nodes"][0]["parameters"]["collection"] == 'a"b\\c'
+
+
+def test_load_code_maps_files_to_placeholders_and_resolves_includes(tmp_path):
+    code = tmp_path / "code"
+    code.mkdir()
+    (code / "shared.js").write_text("const X = 1;")
+    (code / "format-fix.js").write_text("// @include shared.js\nreturn X;")
+    loaded = load_code(tmp_path)
+    assert loaded["__CODE_FORMAT_FIX__"] == "const X = 1;\nreturn X;"
+    assert code_placeholder("rows-as-records.js") == "__CODE_ROWS_AS_RECORDS__"
+
+
+def test_code_files_must_not_contain_placeholders(tmp_path):
+    (tmp_path / "code").mkdir()
+    (tmp_path / "code" / "bad.js").write_text('const m = "__CHAT_MODEL__";')
+    with pytest.raises(TemplateError, match="bad.js"):
+        load_code(tmp_path)
+
+
+def test_load_golden_set_drops_instructor_fields(tmp_path):
+    path = tmp_path / "golden.yaml"
+    path.write_text("- id: q01\n  question: Wie?\n  source_file: A.pdf\n  expected_keywords: ['3']\n"
+                    "  answer_marker: bis\n  problem: boilerplate\n  naive_behaviour: x\n  fixed_behaviour: y\n")
+    assert load_golden_set(path) == [{"id": "q01", "question": "Wie?", "source_file": "A.pdf",
+                                      "expected_keywords": ["3"], "answer_marker": "bis"}]

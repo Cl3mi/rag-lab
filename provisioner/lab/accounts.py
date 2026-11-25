@@ -8,6 +8,9 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 ACCOUNT_NAMES = [f"student{i:02d}" for i in range(1, 9)] + ["tutor01", "tutor02"]
+CHECK_ACCOUNT = "ragcheck"  # hidden account used only by check.sh --rag; not on handouts
+
+ALL_ACCOUNTS = ACCOUNT_NAMES + [CHECK_ACCOUNT]
 
 # Short, unambiguous words so passwords are easy to type from a printed card.
 _WORDS = ["Alpe", "Berg", "Gipfel", "Hang", "Joch", "Kamm", "Moos", "Rinne", "Sattel", "Tal", "Wald", "Zirbe"]
@@ -31,15 +34,15 @@ class Account:
 
     @property
     def display_name(self) -> tuple[str, str]:
-        role, number = re.fullmatch(r"([a-z]+)(\d+)", self.name).groups()
-        return role.capitalize(), number
+        match = re.fullmatch(r"([a-z]+)(\d+)", self.name)
+        return (match[1].capitalize(), match[2]) if match else ("Rag", "Check")
 
 
 class AccountStore:
     def __init__(self, data: dict, email_domain: str, rng: random.Random, path: Path | None = None):
         self._path = path
         self._accounts = {}
-        for name in ACCOUNT_NAMES:
+        for name in ALL_ACCOUNTS:
             stored = data.get(name)
             if stored:
                 self._accounts[name] = Account(**stored)
@@ -59,6 +62,10 @@ class AccountStore:
 
     def accounts(self) -> list[Account]:
         return [self._accounts[name] for name in ACCOUNT_NAMES]
+
+    def provisioned(self) -> list[Account]:
+        """Every account setup provisions: the student-facing ones plus the check account."""
+        return self.accounts() + [self._accounts[CHECK_ACCOUNT]]
 
     def save(self) -> None:
         if self._path is None:

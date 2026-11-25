@@ -1,7 +1,7 @@
 # n8n RAG Lab — Design Spec
 
 **Date:** 2026-11-24
-**Status:** Approved in brainstorming, pending written-spec review
+**Status:** Approved; implemented (sub-projects 1–3)
 
 ## 1. Purpose and context
 
@@ -76,7 +76,8 @@ The university API key lives only in `.env` on the tower, never in git (`.env.ex
 
 ### 2.4 Accounts and credentials
 
-- 1 owner account (instructor) + 10 member accounts: `student01`–`student08`, `tutor01`, `tutor02`.
+- 1 owner account (instructor) + 10 member accounts: `student01`–`student08`, `tutor01`, `tutor02`, plus the hidden
+  member `ragcheck` used only by `check.sh --rag` (not on handouts).
 - Members see only their own workflows and credentials (Community Edition behaviour).
 - Each member account is provisioned with exactly two credentials:
   - **"Lab AI"** (OpenAI-compatible, base URL = LiteLLM, the account's own virtual key). It serves both
@@ -92,9 +93,9 @@ The university API key lives only in `.env` on the tower, never in git (`.env.ex
 | Script | Function |
 |---|---|
 | `setup.sh` | Idempotent. Starts the stack, pulls all models (Ollama, Docling) in advance, creates the owner + 10 accounts, LiteLLM virtual keys, the per-account credentials, and imports the workflows per account. Re-running it never deletes student work. |
-| `reset.sh [account]` | Restores one account (or all) to its starting state: workflows, credentials, collection. |
+| `reset.sh [account]` | Restores one account (or all, or the hidden `ragcheck`) to its starting state: workflows, credentials, Data Table, collection. |
 | `show-access.sh` | Detects the current tower IP(s), prints the URL and a large terminal QR code, writes `access.png` for slides. |
-| `check.sh` | Smoke test of the stack (see §5). |
+| `check.sh` | Smoke test of the stack (see §5); `--load` and `--rag` for load and RAG regression. |
 | `diagnose-network.sh` | Network diagnostics on the tower (see §2.7). |
 | `handouts.sh` | Generates a printable HTML page with the access cards, one per account. |
 
@@ -135,65 +136,24 @@ version of another. Each file carries one real-world problem: boilerplate, table
 cells), an outdated near-duplicate, a PDF from a different generator (hard line breaks, hyphenation),
 and Excel structure. A 9-question golden set (`corpus/golden-set.yaml`) drives the evaluation in §4/§5.
 
-The module structure, §4 and §5 below still describe the original plan and are revised in
-sub-project 3.
+§4 and §5 below are likewise superseded by the RAG workflows spec.
 
 ## 4. RAG workflows (per account)
 
-Workflow names, node names and sticky notes are in **English**. The chat answers in German.
-Every adjustable node has a 🎛️ sticky note: *what this setting does, what to try, what you should observe.*
-
-### ① Index documents
-```
-▶ Start → 📂 Read files (/lab/docs) → 📄 Parser [simple | docling]
-  → 🔧 SLOT: Cleaning → 🏷️ SLOT: Metadata → ✂️ Chunking (splitter, size, overlap)
-  → 🧮 Embedding (model) → 🗄️ Qdrant insert (own collection)
-```
-
-### ② Chat with documents
-```
-💬 Chat trigger → 🔧 SLOT: Query rewriting → 🔍 Retrieval (embedding model, top_k)
-  → 🔧 SLOT: Filter / score threshold → 📝 Prompt + LLM (model, temperature, system prompt)
-  → 💬 Answer + collapsible "📎 Sources" block listing every retrieved chunk (document, score, text)
-```
-
-### Helpers
-- **③ Chunk inspector:** lists the chunks currently in the account's collection.
-- **④ Reset index:** clears the account's collection.
-- **⑤ Extension: table questions** (inactive at start, module 4): shows a structured-data route
-  (reading the table directly) next to vector search.
-
-### Module slots and initial (naive) state
-
-| Slot / setting | Initial state | Module |
-|---|---|---|
-| Parser switch | `simple`: tables and graphics are lost | 1 Media breaks |
-| Embedding model | `bge-m3`; `nomic-embed-text` available for comparison on German text | 1/3 |
-| Cleaning | Pass-through, with commented examples (header/footer removal, deduplication, term normalisation) | 2 Data quality |
-| Filter / threshold + system prompt | No threshold; naive prompt with no "say you don't know" instruction | 3 Corpus health |
-| Metadata + re-index | No version/date metadata; re-indexing only appends | 5 Updates |
-| Extension ⑤ | Inactive | 4 Structured data |
-
-Deliberate teaching trap: the embedding model is set separately in ① and ②. If they don't match,
-retrieval breaks, and a sticky note explains why.
-
-### Module priority for the lecture
-- **Core:** 1 Media breaks, 3 Corpus health, 5 Updates
-- **Optional:** 2 Data quality, 4 Structured data
+**Superseded by `2026-11-24-rag-workflows-design.md`.** Summary: six workflows per account — 00 Connection test,
+01 Index documents, 02 Chat, 03 Chunk inspector (published page), 04 Evaluate (golden set, four metrics: top-1 hit
+rate, correctness, faithfulness via an LLM judge, context noise), 05 Results (published page backed by a per-account
+n8n Data Table). The workflows start naive; fixes are deactivated nodes students switch on (`D`): Remove boilerplate,
+Format fix, Rows as records, Use Docling, Score threshold, Strict prompt. The outdated 2023 document is excluded by
+editing the file pattern, without a fix node.
 
 ## 5. Testing and acceptance
 
-`check.sh` must pass before the lecture. It verifies:
-1. All containers running and services ready.
-2. LiteLLM completes a chat request (uni API) and an embedding request (Ollama).
-3. Each of the 10 accounts can log in, run ① and get an answer from ②.
-4. **Answer-key regression:** in the naive state, every module's test questions fail in the expected
-   way; with the reference fixes applied, they succeed. (Reference fix versions of the workflows are
-   kept in the repo for the instructor.) Because LLM output varies, checks are primarily on
-   **retrieval** (is the chunk containing the answer in the top-k sources?), backed by a keyword
-   check on the answer (e.g. the correct per-diem amount appears). Each question runs 3× and must
-   behave as expected every time.
-5. `--load`: 10 parallel runs complete in acceptable time.
+**Superseded by §11 of `2026-11-24-rag-workflows-design.md`.** `check.sh` must pass before the lecture. It verifies
+containers, GPUs, services, models and every account; `check.sh --load` runs 10 parallel embed + chat requests;
+`check.sh --rag` drives index + evaluate on the hidden `ragcheck` account in three states (naive, simple parser +
+fixes, Docling) and fails on deterministic regressions (indexed files, context noise, top-1 hits, pages); LLM-dependent
+checks only warn.
 
 Operational fallbacks on lecture day:
 

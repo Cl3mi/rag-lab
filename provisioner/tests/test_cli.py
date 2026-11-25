@@ -8,6 +8,7 @@ from lab.__main__ import build_parser
     (["reset", "student01", "student02"], "reset"),
     (["reset", "--all"], "reset"),
     (["check", "--load"], "check"),
+    (["check", "--rag"], "check"),
     (["access", "--url", "http://x/", "--png", "/state/access.png"], "access"),
     (["handouts"], "handouts"),
     (["revoke-keys"], "revoke-keys"),
@@ -35,3 +36,22 @@ def test_reset_unknown_name_lists_known_names(capsys):
     from lab.__main__ import main
     assert main(["reset", "nobody"]) == 2
     assert "student01" in capsys.readouterr().err
+
+
+def test_reset_accepts_the_check_account_name(monkeypatch):
+    from lab import __main__ as cli
+
+    class Stop(Exception):
+        pass
+
+    def stop(*args, **kwargs):
+        raise Stop  # validation passed and main moved on to settings
+
+    monkeypatch.setattr(cli.Settings, "from_env", stop)
+    with pytest.raises(Stop):
+        cli.main(["reset", "ragcheck"])
+
+
+def test_parser_accepts_rag_run():
+    args = build_parser().parse_args(["rag-run", "ragcheck", "01 Index documents"])
+    assert (args.account, args.workflow, args.trigger) == ("ragcheck", "01 Index documents", "Start")

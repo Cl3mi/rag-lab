@@ -3,3 +3,6 @@ services:
   litellm:
     volumes:
       - ./litellm/config.dev.yaml:/app/config.yaml:ro
+  provisioner:
+    environment:
+      LAB_CHAT_MODEL: dev-mock-chat  # the workflows' LLM and judge nodes use the mock in dev mode

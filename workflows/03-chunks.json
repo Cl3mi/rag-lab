@@ -1,0 +1,160 @@
+{
+  "name": "03 Chunk inspector",
+  "nodes": [
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000301",
+      "name": "Open page",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "__ACCOUNT__-chunks",
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "__ACCOUNT__/chunks",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "name": "Read chunks",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "parameters": {
+        "method": "POST",
+        "url": "__QDRANT_URL__/collections/__COLLECTION__/points/scroll",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "qdrantApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { limit: 10000, with_payload: true, with_vector: false } }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "qdrantApi": {
+          "id": "__VECTOR_DB_CRED_ID__",
+          "name": "Vector DB"
+        }
+      },
+      "id": "c0a1e3f0-0000-4000-8000-000000000302",
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000303",
+      "name": "Build page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "__CODE_CHUNKS_PAGE__"
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000304",
+      "name": "Show page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000305",
+      "name": "Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -460
+      ],
+      "parameters": {
+        "content": "## 🧩 03 Chunk inspector (__ACCOUNT__)\nShows what 01 Index documents really stored in Qdrant (collection `__COLLECTION__`): every document with its chunks, chunk counts and the share of known boilerplate (header, footer, page numbers), highlighted in red.\n\nThis workflow is published: open **[/webhook/__ACCOUNT__/chunks](/webhook/__ACCOUNT__/chunks)** in the browser. The page reflects the **last run of 01 Index documents**: index again, then reload.\n\nFix to look at: **Remove boilerplate** (01) should bring the boilerplate share of the PDFs close to 0 %.",
+        "width": 520,
+        "height": 260
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000306",
+      "name": "Links",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -180
+      ],
+      "parameters": {
+        "content": "### 🔗 Links\n[Open the chunk inspector](/webhook/__ACCOUNT__/chunks) – this page\n\n[Evaluation results](/webhook/__ACCOUNT__/results) – scores of your 04 Evaluate runs",
+        "width": 520,
+        "height": 140
+      }
+    }
+  ],
+  "connections": {
+    "Open page": {
+      "main": [
+        [
+          {
+            "node": "Read chunks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read chunks": {
+      "main": [
+        [
+          {
+            "node": "Build page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build page": {
+      "main": [
+        [
+          {
+            "node": "Show page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

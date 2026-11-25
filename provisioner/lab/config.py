@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 from typing import Mapping
 
-from .accounts import ACCOUNT_NAMES
+from .accounts import ALL_ACCOUNTS
 
 
 class ConfigError(RuntimeError):
@@ -30,6 +30,8 @@ class Settings:
     email_domain: str
     state_dir: str
     workflows_dir: str
+    chat_model: str
+    golden_set: str
     embed_models: tuple[str, ...]
     ollama_models: tuple[str, ...]
 
@@ -59,7 +61,7 @@ class Settings:
 
         email_domain = optional("LAB_EMAIL_DOMAIN", "lab.local").lower()
         owner_email = required("LAB_OWNER_EMAIL")
-        if owner_email.lower() in {f"{name}@{email_domain}" for name in ACCOUNT_NAMES}:
+        if owner_email.lower() in {f"{name}@{email_domain}" for name in ALL_ACCOUNTS}:
             raise ConfigError(f"LAB_OWNER_EMAIL ({owner_email}) collides with a lab account address")
 
         return cls(
@@ -76,6 +78,8 @@ class Settings:
             email_domain=email_domain,
             state_dir=optional("LAB_STATE_DIR", "/state"),
             workflows_dir=optional("LAB_WORKFLOWS_DIR", "/workflows"),
+            chat_model=optional("LAB_CHAT_MODEL", "uni-gpt"),
+            golden_set=optional("LAB_GOLDEN_SET", "/golden-set.yaml"),
             embed_models=_split(optional("LAB_EMBED_MODELS", "embed-bge-m3,embed-nomic")),
             ollama_models=_split(optional("LAB_OLLAMA_MODELS", "bge-m3,nomic-embed-text")),
         )
