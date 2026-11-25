@@ -247,7 +247,7 @@
       "parameters": {
         "width": 640,
         "height": 300,
-        "content": "### 📏 The four metrics\n**Hit rate:** share of questions where a retrieved chunk from the right document contains the answer.\n**Correctness:** the answer contains the expected keywords (the unanswerable question: it says the documents don't contain the answer).\n**Faithfulness:** an LLM judge finds every statement of the answer in the retrieved chunks.\n**Context noise:** share of header/footer/page-number text in the retrieved chunks – lower is better."
+        "content": "### 📏 The four metrics\n**Top-1 hit rate:** share of questions where the best-ranked chunk comes from the right document and contains the answer.\n**Correctness:** the answer contains the expected keywords (the unanswerable question: it says the documents don't contain the answer).\n**Faithfulness:** an LLM judge finds every statement of the answer in the retrieved chunks.\n**Context noise:** share of header/footer/page-number text in the retrieved chunks – lower is better."
       }
     }
   ],

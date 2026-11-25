@@ -22,6 +22,15 @@ test("score: keywords and context noise", async () => {
   assert.equal(s.noise_chars, 13);
 });
 
+test("score: hit means the TOP-ranked chunk is the answer chunk (hit@1)", async () => {
+  const [oldFirst, rightFirst] = await runCode("score-question.js", [
+    q({ sources: [src("Old.pdf", "bis zu 3 Tage pro Woche", 0.64), src("A.pdf", "bis zu 3 Tage pro Woche", 0.63)] }),
+    q({ sources: [src("B.pdf", "nichts", 0.5), src("A.pdf", "bis zu 3 Tage pro Woche", 0.6)] }),
+  ]);
+  assert.equal(oldFirst.hit, false);
+  assert.equal(rightFirst.hit, true);   // ranked by score, not by position
+});
+
 test("score: unanswerable question has no hit/keyword verdict", async () => {
   const [s] = await runCode("score-question.js", [q({ id: "q09", source_file: null, answer_marker: null, expected_keywords: [] })]);
   assert.equal(s.hit, null); assert.equal(s.keywords_ok, null);

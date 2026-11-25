@@ -96,7 +96,7 @@ When called by Evaluate ──┴▶ Question ─▶ Embed question ─▶ Searc
 | Question | on | Normalises both triggers to `{question}`. |
 | Embed question | on | HTTP POST `<litellm>/v1/embeddings` with "Lab AI", model `embed-bge-m3` (`__EMBED_MODEL__`). |
 | Search | on | HTTP POST `<qdrant>/collections/<collection>/points/search` with "Vector DB", **`limit` (top_k) 5**; a Code node turns the hits into one item per chunk (`source`, `score`, `text`). |
-| **Score threshold** | off | Filter: keep chunks with score ≥ **0.5** (value calibrated during implementation so that q09's chunks fall below it and q01–q08's answer chunks stay above it with bge-m3). If nothing is left, the context is empty (the node always outputs data, so the chain continues). |
+| **Score threshold** | off | Filter: keep chunks with score ≥ **0.55** (calibrated with bge-m3: lowest answer-chunk score 0.570, best q09 chunk 0.512; the margin is small). If nothing is left, the context is empty (the node always outputs data, so the chain continues). |
 | Build prompt | on | Code: one item with the question, the chunks and the naive system prompt "Beantworte die Frage anhand des Kontexts." plus the numbered context. |
 | **Strict prompt** | off | Set node: overwrites the system prompt with "Antworte ausschließlich anhand des Kontexts. Steht die Antwort nicht im Kontext, sage, dass die Dokumente dazu keine Information enthalten. Nenne das Quelldokument." |
 | LLM | on | HTTP POST `<litellm>/v1/chat/completions` with "Lab AI", model `uni-gpt` (`__CHAT_MODEL__`), temperature 0.2. Plain HTTP like the embedding call, so students see the exact request. |
@@ -138,7 +138,7 @@ Start ─▶ Run label ─▶ Golden set ─▶ Loop over questions ─▶ Call 
 
 | Metric | Over | Definition | Deterministic |
 |---|---|---|---|
-| **Hit rate@k** | q01–q08 | Share of questions where some retrieved chunk has `source == source_file` and contains `answer_marker` (case-insensitive, whitespace ignored). | yes |
+| **Top-1 hit rate** | q01–q08 | Share of questions where the best-ranked retrieved chunk has `source == source_file` and contains `answer_marker` (case-insensitive, whitespace ignored). Top-1 rather than top-k: with 5 documents the answer chunk is in the top 5 for every question even naively (measured), so hit@5 cannot show any fix. | yes |
 | **Answer correctness** | q01–q09 | q01–q08: all `expected_keywords` occur in the answer (case-insensitive, whitespace ignored). q09: the judge says the answer states the information is not in the documents. | mostly |
 | **Faithfulness** | q01–q09 | Share of answers the judge rates "every statement is supported by the retrieved chunks". An abstention counts as faithful. | no |
 | **Context noise** | all retrieved chunks | Boilerplate characters ÷ all characters of all retrieved chunks, using the fixed pattern list. | yes |
@@ -197,10 +197,10 @@ README's instructor section):
 
 | Step | Effect |
 |---|---|
-| naive | high context noise; q07/q08 tend to miss; q03–q05 can pick up 2023 values; q09 is answered (hallucinated or hedged) |
+| naive | context noise ≈ 9 %; top-1 hit 7/8 (q05's best chunk comes from the 2023 file); q09 is answered (hallucinated or hedged) |
 | + Remove boilerplate | context noise drops sharply |
-| + Format fix | #4 chunks become readable; q06/q07 retrieval improves |
-| + Rows as records | q08 hits and answers correctly |
+| + Format fix | #4 chunks become readable (inspector); no deterministic metric moves |
+| + Rows as records | each lessons-learned row is one readable chunk (inspector); q08's answer chunk scores higher (0.588 → 0.657) |
 | + threshold + strict | q09 abstains; faithfulness rises |
 | − 2023 file | q03–q05 answer with the 2025 values |
 | + Docling | low noise even without the boilerplate fix; tables come out as Markdown tables |
@@ -236,8 +236,8 @@ Changes to `provisioner/`:
 Assertions in `check.sh --rag`:
 
 - **FAIL (deterministic):** each state indexes all expected files (2023 absent where excluded);
-  context noise in both fixed states is < ½ of naive; hit for q08 is ✗ naive and ✓ in both fixed
-  states; hit rate in both fixed states is ≥ 7/8; the 03 and 05 pages answer 200 with the expected
+  context noise in both fixed states is < ½ of naive; q05's top-1 hit is ✗ naive and ✓ in both fixed
+  states; top-1 hit rate in both fixed states is ≥ 7/8 and > naive; the 03 and 05 pages answer 200 with the expected
   headings.
 - **WARN (LLM):** correctness ≥ 7/9 in the fixed states; q09 abstains in the fixed states;
   faithfulness ≥ naive.

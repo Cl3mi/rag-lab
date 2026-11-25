@@ -1804,15 +1804,15 @@ Assertions → `Result`s (add `warn: bool = False` to `Result`; `format_results`
 |---|---|
 | each state: 01 and 04 succeed; sources = 5 files (naive) / 4 files without `_2023` (fixed states) | FAIL |
 | fixed states: `context_noise` < 0.5 × naive | FAIL |
-| q08 `hit`: false in naive, true in both fixed states | FAIL |
-| fixed states: `hit_rate` ≥ 7/8 | FAIL |
+| q05 `hit` (top-1): false in naive, true in both fixed states | FAIL |
+| fixed states: `hit_rate` (top-1) ≥ 7/8 and > naive | FAIL |
 | pages: `GET {n8n_url}/webhook/ragcheck/chunks` and `/results` → 200, contain "Chunk inspector" / "Evaluation results" | FAIL |
 | fixed states: `correctness` ≥ 7/9; q09 `correct` | WARN |
 | fixed states: `faithfulness` ≥ naive | WARN |
 
 At the end, always `provisioner.reset(["ragcheck"])` (in `finally`).
 
-- [ ] **Step 1: Write failing tests** in `test_checks.py` with a fake driver: make `run_rag_check(settings, store, n8n_factory, provisioner, qdrant, http_get, driver=rag)` take the driver module as a parameter; the fake provides `configure/run/latest_run` returning canned runs per state, so the tests assert: all PASS for good canned data; a FAIL line when q08 hits in naive; a WARN (not a failure) when correctness is 6/9; reset called first and last.
+- [ ] **Step 1: Write failing tests** in `test_checks.py` with a fake driver: make `run_rag_check(settings, store, n8n_factory, provisioner, qdrant, http_get, driver=rag)` take the driver module as a parameter; the fake provides `configure/run/latest_run` returning canned runs per state, so the tests assert: all PASS for good canned data; a FAIL line when q05 hits in naive; a WARN (not a failure) when correctness is 6/9; reset called first and last.
 - [ ] **Step 2: Run** — FAIL.
 - [ ] **Step 3: Implement** `run_rag_check` and wire `lab check --rag`: with `--rag`, `lab check` runs only `run_rag_check` (it is slow). `check.sh` already passes `"$@"` to `lab check` and keeps its container/GPU sections; add a header comment line `./check.sh --rag   RAG regression on the hidden ragcheck account (~N min)` with the runtime measured in Step 5.
 - [ ] **Step 4: Run tests** — PASS. **Step 5: Run live**: `./check.sh --rag`. Expected: all PASS (WARNs allowed). Record runtime and the three runs' metrics (they go into the README in Task 19). If a FAIL is genuine (e.g. q08 already hits naive), stop and report it — do not weaken the assertion without the user's decision.
