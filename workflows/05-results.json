@@ -84,10 +84,10 @@
       "typeVersion": 1,
       "position": [
         -60,
-        -420
+        -460
       ],
       "parameters": {
-        "content": "## 📊 05 Results (__ACCOUNT__)\nCompares your 04 Evaluate runs: one row per run (label, four metrics) and, for every question, how it was answered in each run.\n\nThis workflow is published: open **[/webhook/__ACCOUNT__/results](/webhook/__ACCOUNT__/results)** in the browser. The page reflects the **last 04 Evaluate run**: evaluate again, then reload.\n\nChange the label before every run so you can tell the runs apart.",
+        "content": "## 📊 05 Results (__ACCOUNT__)\nCompares your 04 Evaluate runs: one row per run (label, four metrics) and, for every question, how it was answered in the latest run.\n\nThis workflow is published: open **[/webhook/__ACCOUNT__/results](/webhook/__ACCOUNT__/results)** in the browser. The page shows every run and, per question, only the **latest run**: evaluate again, then reload.\n\nChange the label before every run so you can tell the runs apart.",
         "width": 520,
         "height": 260
       }
@@ -99,7 +99,7 @@
       "typeVersion": 1,
       "position": [
         -60,
-        -140
+        -180
       ],
       "parameters": {
         "content": "### 🔗 Links\n[Chunk inspector](/webhook/__ACCOUNT__/chunks) – what is stored in Qdrant\n\n[Open the evaluation results](/webhook/__ACCOUNT__/results) – this page",

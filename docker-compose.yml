@@ -105,6 +105,9 @@ services:
   docling:
     image: ${DOCLING_IMAGE}
     restart: unless-stopped
+    environment:
+      # A whole class indexes at once; the default 120 s cap on synchronous conversions is too short.
+      DOCLING_SERVE_MAX_SYNC_WAIT: "600"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5001/health', timeout=5)"]
       interval: 10s

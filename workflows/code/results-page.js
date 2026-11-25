@@ -19,7 +19,7 @@ const cell = (run, [key, , dir]) => {
   const cls = run === baseline || Math.abs(diff) < 0.005 ? "" : diff > 0 ? "better" : "worse";
   return `<td class="${cls}">${pct(run[key])}</td>`;
 };
-let body = `<p class="legend"><b>Top-1 hit rate</b>: the best-ranked chunk is the one with the answer. <b>Correctness</b>: the answer contains the expected facts (q09: says the documents don't cover it). <b>Faithfulness</b>: everything in the answer is backed by the retrieved chunks (LLM judge). <b>Context noise</b>: share of boilerplate in the retrieved chunks (lower is better). Colours compare with the first run.</p>`;
+let body = `<p class="legend"><b>Top-1 hit rate</b>: the best-ranked chunk is the one with the answer (questions with an answer in the documents). <b>Correctness</b>: the answer contains the expected facts (q09: says the documents don't cover it). <b>Faithfulness</b>: everything in the answer is backed by the retrieved chunks (LLM judge). <b>Context noise</b>: share of boilerplate in the retrieved chunks (lower is better). Colours compare with the first run.</p>`;
 body += `<h2>Runs</h2><table><tr><th>Label</th><th>Time</th>${METRICS.map((m) => `<th>${m[1]}</th>`).join("")}</tr>`;
 for (const run of runs) {
   body += `<tr><td>${escapeHtml(run.label)}</td><td>${escapeHtml(new Date(run.run_at).toLocaleString("de-AT", { timeZone: "Europe/Vienna" }))}</td>${METRICS.map((m) => cell(run, m)).join("")}</tr>`;

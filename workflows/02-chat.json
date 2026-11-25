@@ -85,7 +85,13 @@
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ { vector: $json.data[0].embedding, limit: 5, with_payload: true } }}",
-        "options": {}
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
       },
       "credentials": {
         "qdrantApi": {
@@ -229,12 +235,12 @@
       "typeVersion": 1,
       "position": [
         -60,
-        -560
+        -600
       ],
       "parameters": {
-        "content": "## 💬 02 Chat (__ACCOUNT__)\nAnswers a question from your documents: embeds the question, searches Qdrant (collection `__COLLECTION__`) for the 5 most similar chunks and lets the LLM answer from them. Below the answer, **📎 Quellen** lists the chunks it was given.\n\nClick **Open chat** and ask a question.\n\nThe grey nodes are **fixes**, switched off. Switch one on (select it, press **D**) and **save**: 04 Evaluate runs the saved version.",
+        "content": "## 💬 02 Chat (__ACCOUNT__)\nAnswers a question from your documents: embeds the question, searches Qdrant (collection `__COLLECTION__`) for the 5 most similar chunks and lets the LLM answer from them. Below the answer, **📎 Quellen** lists the chunks it was given.\n\nRun **01 Index documents** first. Then click **Open chat** and ask a question. Use Open chat – Execute workflow here starts without a question.\n\nThe grey nodes are **fixes**, switched off. Switch one on (select it, press **D**) and **save**: 04 Evaluate runs the saved version.",
         "width": 500,
-        "height": 300
+        "height": 340
       }
     },
     {
@@ -258,7 +264,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        580,
+        620,
         180
       ],
       "parameters": {
@@ -273,12 +279,12 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        360,
-        400
+        300,
+        180
       ],
       "parameters": {
         "content": "### ⚠️ Embedding model\nThis model must be the same as in **01 Index documents → Embeddings**. Vectors from different models cannot be compared: retrieval returns unrelated chunks (or Qdrant rejects vectors of a different size).",
-        "width": 420,
+        "width": 300,
         "height": 220,
         "color": "3"
       }

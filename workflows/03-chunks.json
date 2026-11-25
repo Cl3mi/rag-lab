@@ -95,7 +95,7 @@
       "typeVersion": 1,
       "position": [
         -60,
-        -420
+        -460
       ],
       "parameters": {
         "content": "## 🧩 03 Chunk inspector (__ACCOUNT__)\nShows what 01 Index documents really stored in Qdrant (collection `__COLLECTION__`): every document with its chunks, chunk counts and the share of known boilerplate (header, footer, page numbers), highlighted in red.\n\nThis workflow is published: open **[/webhook/__ACCOUNT__/chunks](/webhook/__ACCOUNT__/chunks)** in the browser. The page reflects the **last run of 01 Index documents**: index again, then reload.\n\nFix to look at: **Remove boilerplate** (01) should bring the boilerplate share of the PDFs close to 0 %.",
@@ -110,7 +110,7 @@
       "typeVersion": 1,
       "position": [
         -60,
-        -140
+        -180
       ],
       "parameters": {
         "content": "### 🔗 Links\n[Open the chunk inspector](/webhook/__ACCOUNT__/chunks) – this page\n\n[Evaluation results](/webhook/__ACCOUNT__/results) – scores of your 04 Evaluate runs",

@@ -196,12 +196,12 @@
       "typeVersion": 1,
       "position": [
         -60,
-        -560
+        -600
       ],
       "parameters": {
         "width": 520,
-        "height": 300,
-        "content": "## 🧪 04 Evaluate (__ACCOUNT__)\nAsks **02 Chat** the 9 golden questions, scores every answer and saves the run with four metrics. Compare runs on the results page.\n\n1. **Save 02 Chat** first: Evaluate runs its saved version.\n2. Change the label in **Run label** (e.g. `+boilerplate`).\n3. Click **Execute workflow** (about a minute), then open the results page."
+        "height": 340,
+        "content": "## 🧪 04 Evaluate (__ACCOUNT__)\nAsks **02 Chat** the 9 golden questions, scores every answer and saves the run with four metrics. Compare runs on the results page.\n\nRun **01 Index documents** first.\n1. **Save 02 Chat** first: Evaluate runs its saved version.\n2. Change the label in **Run label** (e.g. `+boilerplate`).\n3. Click **Execute workflow** (about a minute), then open the results page."
       }
     },
     {
@@ -247,7 +247,7 @@
       "parameters": {
         "width": 640,
         "height": 300,
-        "content": "### 📏 The four metrics\n**Top-1 hit rate:** share of questions where the best-ranked chunk comes from the right document and contains the answer.\n**Correctness:** the answer contains the expected keywords (the unanswerable question: it says the documents don't contain the answer).\n**Faithfulness:** an LLM judge finds every statement of the answer in the retrieved chunks.\n**Context noise:** share of header/footer/page-number text in the retrieved chunks – lower is better."
+        "content": "### 📏 The four metrics\n**Top-1 hit rate:** share of the questions q01–q08 (q09 has no answer in the documents) where the best-ranked chunk comes from the right document and contains the answer.\n**Correctness:** the answer contains the expected keywords (the unanswerable question: it says the documents don't contain the answer).\n**Faithfulness:** an LLM judge finds every statement of the answer in the retrieved chunks.\n**Context noise:** share of header/footer/page-number text in the retrieved chunks – lower is better."
       }
     }
   ],

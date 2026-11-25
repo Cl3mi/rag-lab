@@ -174,3 +174,87 @@ def test_evaluate_wiring_order():
         for a, b in zip(seq, seq[1:]):
             assert follows(a)[0] == (b, 0)
     assert len(follows("Judge")) == 1  # no merge before "Summarise run": it reads "Score question" by position
+
+
+# ---- guard tests for review findings ----
+
+import re
+
+NODE_BOX = 100
+
+
+def evaluate_rendered():
+    return evaluate_nodes()[0]
+
+
+def rendered_workflows_full():
+    wfs = dict(workflows())
+    wfs["04 Evaluate"] = evaluate_rendered()
+    return wfs
+
+
+def sticky_notes(wf):
+    return [n for n in wf["nodes"] if n["type"] == "n8n-nodes-base.stickyNote"]
+
+
+def test_no_sticky_note_mentions_the_2023_document():
+    for name, wf in rendered_workflows_full().items():
+        for note in sticky_notes(wf):
+            text = note["parameters"]["content"].lower()
+            for word in ("2023", "outdated", "old version", "duplicate"):
+                assert word not in text, (name, note["name"], word)
+
+
+def test_code_nodes_reference_existing_nodes():
+    for name, wf in rendered_workflows_full().items():
+        names = {n["name"] for n in wf["nodes"]}
+        for node in wf["nodes"]:
+            code = node["parameters"].get("jsCode")
+            if not code:
+                continue
+            for ref in re.findall(r"""\$\(\s*(?:"([^"]+)"|'([^']+)')\s*\)""", code):
+                target = ref[0] or ref[1]
+                assert target in names, (name, node["name"], target)
+
+
+def test_index_has_the_vector_store_sub_connections():
+    conns = workflows()["01 Index documents"]["connections"]
+    kinds = {kind for out in conns.values() for kind in out}
+    assert {"ai_embedding", "ai_document", "ai_textSplitter"} <= kinds
+    assert conns["Embeddings"]["ai_embedding"][0][0]["node"] == "Store in Qdrant"
+    assert conns["Data loader"]["ai_document"][0][0]["node"] == "Store in Qdrant"
+    assert conns["Text splitter"]["ai_textSplitter"][0][0]["node"] == "Data loader"
+
+
+def test_score_threshold_note_matches_the_filter_value():
+    n = nodes("02 Chat")
+    right = json.dumps(n["Score threshold"]["parameters"]["conditions"])
+    value = re.search(r'"rightValue": ([0-9.]+)', right).group(1)
+    assert value in n["Note: Score threshold"]["parameters"]["content"]
+
+
+def test_chat_search_does_not_error_on_a_missing_collection():
+    opts = nodes("02 Chat")["Search"]["parameters"]["options"]
+    assert opts["response"]["response"]["neverError"] is True
+
+
+def overlaps(note, node):
+    nx, ny = node["position"]
+    sx, sy = note["position"]
+    sw, sh = note["parameters"]["width"], note["parameters"]["height"]
+    return sx < nx + NODE_BOX and nx < sx + sw and sy < ny + NODE_BOX and ny < sy + sh
+
+
+def test_overlap_helper_detects_overlap():
+    note = {"position": [0, 0], "parameters": {"width": 100, "height": 100}}
+    assert overlaps(note, {"position": [50, 50]})
+    assert not overlaps(note, {"position": [100, 0]})
+    assert not overlaps(note, {"position": [0, 120]})
+
+
+def test_no_sticky_note_covers_a_node():
+    for name, wf in rendered_workflows_full().items():
+        others = [n for n in wf["nodes"] if n["type"] != "n8n-nodes-base.stickyNote"]
+        for note in sticky_notes(wf):
+            for node in others:
+                assert not overlaps(note, node), (name, note["name"], node["name"])
