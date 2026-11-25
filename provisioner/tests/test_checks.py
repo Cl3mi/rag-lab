@@ -4,7 +4,8 @@ import random
 import pytest
 
 from lab.accounts import AccountStore
-from lab.checks import Result, format_results, run_checks, run_load
+from lab import rag
+from lab.checks import Result, format_results, run_checks, run_load, run_rag_check
 from lab.config import Settings
 from lab.n8n import N8nError
 
@@ -170,3 +171,149 @@ def test_ollama_models_match_tags(ctx):
     # "bge-m3" is installed only as bge-m3:567m, which is not the default tag, so it counts as missing
     failed = {r.name: r.detail for r in results if not r.ok}
     assert "bge-m3" in failed["ollama models"] and "nomic" not in failed["ollama models"]
+
+
+def test_format_results_prints_warn_and_does_not_count_it_as_failure():
+    text = format_results([Result("a", True), Result("w", True, "meh", warn=True)])
+    assert "WARN  w  - meh" in text
+    assert "All checks passed (1 warning)." in text
+
+
+# ---- RAG regression (fake driver, canned runs per state) ----
+
+ALL_DOCS = {"IT-Leitfaden.pdf", "Mitarbeiterhandbuch.pdf", "Projekt-Wissensdatenbank.xlsx",
+            "Reisekosten-Richtlinie_2023.pdf", "Reisekosten-Richtlinie_2025.pdf"}
+
+
+def canned_run(noise, misses=(), correct=9, faithful=9, q09_abstains=True):
+    details = [{"id": f"q{i:02d}", "hit": f"q{i:02d}" not in misses} for i in range(1, 9)]
+    details.append({"id": "q09", "hit": None})
+    for i, d in enumerate(details):
+        d["correct"] = i < correct
+        d["faithful"] = i < faithful
+    details[8]["correct"] = q09_abstains
+    answerable = [d for d in details if d["hit"] is not None]
+    return {"context_noise": noise, "hit_rate": sum(d["hit"] for d in answerable) / 8,
+            "correctness": sum(d["correct"] for d in details) / 9,
+            "faithfulness": sum(d["faithful"] for d in details) / 9, "details": details}
+
+
+def good_runs():
+    return {"naive": canned_run(0.09, misses=("q05",), correct=4, faithful=4, q09_abstains=False),
+            "simple+fixes": canned_run(0.0),
+            "docling": canned_run(0.02)}
+
+
+class FakeDriver:
+    def __init__(self, runs, fail_state=None):
+        self.runs, self.fail_state = runs, fail_state
+        self.state = None
+        self.calls = []
+
+    def configure(self, session, name, enable=(), disable=(), parameters=None):
+        self.calls.append(("configure", name, tuple(enable), parameters))
+
+    def set_run_label(self, session, label):
+        self.state = label
+
+    def run(self, session, name, trigger="Start"):
+        self.calls.append(("run", name))
+        if self.state == self.fail_state:
+            raise RuntimeError(f"{name} error: boom")
+        return "E1"
+
+    def latest_run(self, session):
+        return self.runs[self.state]
+
+
+def rag_check(ctx, runs=None, fail_state=None, pages=None):
+    settings, store = ctx
+    events = []
+    driver = FakeDriver(runs or good_runs(), fail_state)
+    provisioner = Stub(reset=lambda names: events.append(("reset", tuple(names))))
+    n8n = lambda: Stub(login=lambda email, password: events.append(("login", email)))
+    qdrant = Stub(sources=lambda coll: ALL_DOCS if driver.state == "naive"
+                  else ALL_DOCS - {"Reisekosten-Richtlinie_2023.pdf"})
+    pages = pages or {"/webhook/ragcheck/chunks": (200, "<h1>Chunk inspector</h1>"),
+                      "/webhook/ragcheck/results": (200, "<h1>Evaluation results</h1>")}
+    http_get = lambda url: pages[url.removeprefix(settings.n8n_url)]
+    results, summary = run_rag_check(settings, store, n8n, provisioner, qdrant, http_get, driver=driver)
+    return results, summary, events, driver
+
+
+def test_rag_check_all_pass_with_good_runs(ctx):
+    results, summary, events, driver = rag_check(ctx)
+    assert all(r.ok and not r.warn for r in results), format_results(results)
+    names = [r.name for r in results]
+    assert "rag naive: q05 top-1 miss (2023 file wins)" in names
+    assert "rag docling: context noise < 1/2 naive" in names
+    assert "rag page chunks" in names and "rag page results" in names
+    assert "naive" in summary and "docling" in summary and "q05" in summary
+    index_config = next(c for c in driver.calls if c[0] == "configure" and c[1] == "01 Index documents"
+                        and c[2] == ("Use Docling", "Rows as records"))
+    assert index_config[3] == {"Read files": {"fileSelector": rag.DOCS_WITHOUT_2023}}
+
+
+def test_rag_check_resets_first_and_last(ctx):
+    _, _, events, _ = rag_check(ctx)
+    assert events[0] == ("reset", ("ragcheck",)) and events[-1] == ("reset", ("ragcheck",))
+    assert ("login", "ragcheck@lab.local") in events
+
+
+def test_rag_check_fails_when_q05_hits_naive(ctx):
+    runs = good_runs()
+    runs["naive"] = canned_run(0.09, correct=4, faithful=4, q09_abstains=False)
+    results, *_ = rag_check(ctx, runs)
+    failed = {r.name: r.detail for r in results if not r.ok}
+    assert "rag naive: q05 top-1 miss (2023 file wins)" in failed
+    assert "rag simple+fixes: top-1 hit rate >= 7/8 and > naive" in failed  # 8/8 is not > 8/8
+
+
+def test_rag_check_low_correctness_is_a_warning_not_a_failure(ctx):
+    runs = good_runs()
+    runs["simple+fixes"] = canned_run(0.0, correct=5)  # + q09 abstains = 6/9
+    results, *_ = rag_check(ctx, runs)
+    warned = {r.name: r.detail for r in results if r.warn}
+    assert all(r.ok for r in results), format_results(results)
+    assert "6/9" in warned["rag simple+fixes: correctness >= 7/9"]
+    assert "All checks passed (1 warning)." in format_results(results)
+
+
+def test_rag_check_failed_state_is_reported_and_next_state_still_runs(ctx):
+    results, _, events, driver = rag_check(ctx, fail_state="simple+fixes")
+    failed = {r.name: r.detail for r in results if not r.ok}
+    assert "boom" in failed["rag simple+fixes: index + evaluate"]
+    assert "rag docling: index + evaluate" not in failed
+    assert events.count(("reset", ("ragcheck",))) == 4  # one per state + final
+
+
+def test_rag_check_fails_when_the_2023_file_is_still_indexed(ctx):
+    settings, store = ctx
+    driver = FakeDriver(good_runs())
+    provisioner = Stub(reset=lambda names: None)
+    n8n = lambda: Stub(login=ok(None))
+    http_get = lambda url: (200, "Chunk inspector Evaluation results")
+    results, _ = run_rag_check(settings, store, n8n, provisioner, Stub(sources=lambda c: ALL_DOCS), http_get,
+                               driver=driver)
+    failed = {r.name: r.detail for r in results if not r.ok}
+    assert "Reisekosten-Richtlinie_2023.pdf" in failed["rag docling: indexed files"]
+    assert "rag naive: indexed files" not in failed
+
+
+def test_rag_check_fails_on_missing_page(ctx):
+    pages = {"/webhook/ragcheck/chunks": (404, "not found"),
+             "/webhook/ragcheck/results": (200, "<h1>Evaluation results</h1>")}
+    results, *_ = rag_check(ctx, pages=pages)
+    failed = {r.name: r.detail for r in results if not r.ok}
+    assert "404" in failed["rag page chunks"]
+
+
+def test_rag_check_resets_even_when_everything_breaks(ctx):
+    settings, store = ctx
+    events = []
+    provisioner = Stub(reset=lambda names: events.append("reset"))
+    n8n = lambda: Stub(login=boom)
+    results, _ = run_rag_check(settings, store, n8n, provisioner, Stub(), lambda url: (500, ""),
+                               driver=FakeDriver(good_runs()))
+    assert events[-1] == "reset"
+    assert not any(r.ok for r in results if r.name.endswith("index + evaluate"))

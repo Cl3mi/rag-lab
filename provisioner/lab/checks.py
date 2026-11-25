@@ -6,9 +6,10 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Callable
 
-from .accounts import AccountStore
+from . import rag
+from .accounts import CHECK_ACCOUNT, AccountStore
 from .config import Settings
-from .provision import CRED_LAB_AI, CRED_VECTOR_DB
+from .provision import CRED_LAB_AI, CRED_VECTOR_DB, WF_CHAT
 
 CHECK_TEXT = "Wie hoch ist das Taggeld für eine Dienstreise nach Wien?"
 
@@ -18,6 +19,7 @@ class Result:
     name: str
     ok: bool
     detail: str = ""
+    warn: bool = False  # ok, but worth a look (LLM-dependent checks); never counts as a failure
 
 
 def _check(name: str, fn: Callable[[], str | None]) -> Result:
@@ -126,8 +128,173 @@ def run_load(settings: Settings, store: AccountStore, litellm) -> list[Result]:
 
 
 def format_results(results: list[Result]) -> str:
-    lines = [f"{'PASS' if r.ok else 'FAIL'}  {r.name}" + (f"  - {r.detail}" if r.detail else "") for r in results]
+    def status(r: Result) -> str:
+        return "FAIL" if not r.ok else "WARN" if r.warn else "PASS"
+    lines = [f"{status(r)}  {r.name}" + (f"  - {r.detail}" if r.detail else "") for r in results]
     failed = sum(not r.ok for r in results)
+    warned = sum(r.ok and r.warn for r in results)
     lines.append("")
-    lines.append("All checks passed." if not failed else f"{failed} of {len(results)} checks failed.")
+    if failed:
+        lines.append(f"{failed} of {len(results)} checks failed.")
+    elif warned:
+        lines.append(f"All checks passed ({warned} warning{'s' if warned > 1 else ''}).")
+    else:
+        lines.append("All checks passed.")
+    return "\n".join(lines)
+
+
+# ---- RAG regression on the hidden check account (check.sh --rag) ----
+
+RAG_DOCS = frozenset({"IT-Leitfaden.pdf", "Mitarbeiterhandbuch.pdf", "Projekt-Wissensdatenbank.xlsx",
+                      "Reisekosten-Richtlinie_2023.pdf", "Reisekosten-Richtlinie_2025.pdf"})
+DOC_2023 = "Reisekosten-Richtlinie_2023.pdf"
+RAG_STATES = {  # spec §11; the run label in 04 Evaluate is the state name
+    "naive": {},
+    "simple+fixes": {"index_enable": ["Remove boilerplate", "Format fix", "Rows as records"],
+                     "chat_enable": ["Score threshold", "Strict prompt"], "exclude_2023": True},
+    "docling": {"index_enable": ["Use Docling", "Rows as records"],
+                "chat_enable": ["Score threshold", "Strict prompt"], "exclude_2023": True},
+}
+NAIVE = "naive"
+FIXED_STATES = [s for s in RAG_STATES if s != NAIVE]
+RAG_PAGES = {"chunks": "Chunk inspector", "results": "Evaluation results"}
+
+
+def run_rag_check(settings: Settings, store: AccountStore, n8n_factory: Callable, provisioner, qdrant,
+                  http_get: Callable[[str], tuple[int, str]], driver=rag,
+                  log: Callable[[str], None] = lambda message: None) -> tuple[list[Result], str]:
+    """Drives ragcheck through the three states of spec §11 and asserts the expected effects.
+
+    Returns the results and a metrics table (one row per state) for the README.
+    Deterministic checks FAIL; LLM-dependent checks only WARN. ragcheck is reset before each state and at the end.
+    """
+    acc = store.get(CHECK_ACCOUNT)
+    results: list[Result] = []
+    runs: dict[str, dict] = {}
+    try:
+        for state, config in RAG_STATES.items():
+            log(f"rag: {state} ...")
+            started = time.monotonic()
+            try:
+                run_, sources = _rag_state(acc, state, config, n8n_factory, provisioner, qdrant, driver)
+            except Exception as exc:  # a broken state is a red line; the next state still runs
+                results.append(Result(f"rag {state}: index + evaluate", False, str(exc)))
+                continue
+            seconds = time.monotonic() - started
+            runs[state] = {**run_, "seconds": seconds}
+            results.append(Result(f"rag {state}: index + evaluate", True, f"{seconds:.0f}s"))
+            expected = RAG_DOCS - {DOC_2023} if config.get("exclude_2023") else RAG_DOCS
+            results.append(_check(f"rag {state}: indexed files", lambda e=expected, s=sources: _same_files(e, s)))
+        results.extend(_rag_assertions(runs))
+        for page, heading in RAG_PAGES.items():
+            results.append(_check(f"rag page {page}", lambda p=page, h=heading: _page(settings, http_get, acc.name, p, h)))
+    finally:
+        log("rag: resetting ragcheck ...")
+        provisioner.reset([CHECK_ACCOUNT])
+    return results, rag_summary(runs)
+
+
+def _rag_state(acc, state: str, config: dict, n8n_factory, provisioner, qdrant, driver) -> tuple[dict, set[str]]:
+    provisioner.reset([CHECK_ACCOUNT])
+    session = n8n_factory()
+    session.login(acc.email, acc.password)
+    files = {"Read files": {"fileSelector": rag.DOCS_WITHOUT_2023}} if config.get("exclude_2023") else None
+    driver.configure(session, rag.WF_INDEX, enable=config.get("index_enable", ()), parameters=files)
+    driver.configure(session, WF_CHAT, enable=config.get("chat_enable", ()))
+    driver.set_run_label(session, state)
+    driver.run(session, rag.WF_INDEX)
+    driver.run(session, rag.WF_EVALUATE)
+    run_ = driver.latest_run(session)
+    if run_.get("label") not in (None, state):
+        raise RuntimeError(f'latest saved run is "{run_.get("label")}", expected "{state}"')
+    return run_, qdrant.sources(acc.collection)
+
+
+def _same_files(expected: frozenset[str], found: set[str]) -> str:
+    missing, extra = sorted(expected - found), sorted(found - expected)
+    _expect(not missing and not extra,
+            "; ".join(filter(None, [missing and f"missing: {', '.join(missing)}",
+                                    extra and f"unexpected: {', '.join(extra)}"])))
+    return f"{len(found)} files"
+
+
+def _page(settings: Settings, http_get, account: str, page: str, heading: str) -> str:
+    status, body = http_get(f"{settings.n8n_url}/webhook/{account}/{page}")
+    _expect(status == 200, f"HTTP {status}")
+    _expect(heading in body, f'heading "{heading}" missing')
+    return "200"
+
+
+def _count(run_: dict, key: str) -> tuple[int, int]:
+    """(true, total) of a per-question field; hit counts only answerable questions (hit is null for q09)."""
+    values = [d[key] for d in run_["details"] if d.get(key) is not None]
+    return sum(bool(v) for v in values), len(values)
+
+
+def _question(run_: dict, qid: str) -> dict:
+    found = next((d for d in run_["details"] if d["id"] == qid), None)
+    _expect(found is not None, f"{qid} missing from the run")
+    return found
+
+
+def _rag_assertions(runs: dict[str, dict]) -> list[Result]:
+    def need(state: str) -> dict:
+        _expect(state in runs, f"no {state} run to compare with")
+        return runs[state]
+
+    def q05(state: str, should_hit: bool) -> str:
+        q = _question(need(state), "q05")
+        _expect(q["hit"] is should_hit, f'q05 top-1 is {q.get("top_source")}')
+        return f'top-1 {q.get("top_source")}'
+
+    def noise(state: str) -> str:
+        fixed, naive = need(state)["context_noise"], need(NAIVE)["context_noise"]
+        _expect(fixed < 0.5 * naive, f"{fixed:.3f}, naive {naive:.3f}")
+        return f"{fixed:.3f} vs naive {naive:.3f}"
+
+    def hits(state: str) -> str:
+        (fixed, total), (naive, _) = _count(need(state), "hit"), _count(need(NAIVE), "hit")
+        _expect(fixed * 8 >= 7 * total and fixed > naive, f"{fixed}/{total}, naive {naive}/{total}")
+        return f"{fixed}/{total} vs naive {naive}/{total}"
+
+    results = [_check(f"rag {NAIVE}: q05 top-1 miss (2023 file wins)", lambda: q05(NAIVE, False))]
+    for state in FIXED_STATES:
+        results += [
+            _check(f"rag {state}: q05 top-1 hit", lambda s=state: q05(s, True)),
+            _check(f"rag {state}: context noise < 1/2 naive", lambda s=state: noise(s)),
+            _check(f"rag {state}: top-1 hit rate >= 7/8 and > naive", lambda s=state: hits(s)),
+        ]
+        if state not in runs:
+            continue  # the LLM warnings need the run; its absence is already a FAIL above
+        run_, naive = runs[state], runs.get(NAIVE)
+        correct, total = _count(run_, "correct")
+        results.append(_warn(f"rag {state}: correctness >= 7/9", correct * 9 >= 7 * total, f"{correct}/{total}"))
+        q09 = next((d for d in run_["details"] if d["id"] == "q09"), {})
+        results.append(_warn(f"rag {state}: q09 abstains", q09.get("correct") is True,
+                             "abstained" if q09.get("correct") else f'answered: {str(q09.get("answer", ""))[:80]!r}'))
+        if naive:
+            fixed_f, naive_f = run_["faithfulness"], naive["faithfulness"]
+            results.append(_warn(f"rag {state}: faithfulness >= naive", fixed_f >= naive_f,
+                                 f"{fixed_f:.2f} vs naive {naive_f:.2f}"))
+    return results
+
+
+def _warn(name: str, condition: bool, detail: str) -> Result:
+    return Result(name, True, detail, warn=not condition)
+
+
+def rag_summary(runs: dict[str, dict]) -> str:
+    """One row per state: the four metrics of the results page, top-1 misses and runtime."""
+    lines = [f"{'state':<14} {'top-1 hit':>9} {'correct':>8} {'faithful':>9} {'noise':>6}  {'time':>5}  top-1 misses"]
+    for state in RAG_STATES:
+        if state not in runs:
+            lines.append(f"{state:<14} (no run)")
+            continue
+        r = runs[state]
+        hit, answerable = _count(r, "hit")
+        correct, total = _count(r, "correct")
+        faithful, _ = _count(r, "faithful")
+        misses = [f'{d["id"]} ({d.get("top_source")})' for d in r["details"] if d.get("hit") is False]
+        lines.append(f"{state:<14} {f'{hit}/{answerable}':>9} {f'{correct}/{total}':>8} {f'{faithful}/{total}':>9} "
+                     f"{r['context_noise']:>6.3f}  {r.get('seconds', 0):>4.0f}s  {', '.join(misses) or '-'}")
     return "\n".join(lines)

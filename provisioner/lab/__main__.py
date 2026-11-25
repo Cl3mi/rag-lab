@@ -8,7 +8,7 @@ import httpx
 
 from .access import terminal_qr, write_png
 from .accounts import ACCOUNT_NAMES, ALL_ACCOUNTS, AccountStore
-from .checks import format_results, run_checks, run_load
+from .checks import format_results, run_checks, run_load, run_rag_check
 from .config import Settings
 from .handouts import render_handouts
 from .litellm import LiteLLMClient
@@ -28,6 +28,8 @@ def build_parser() -> argparse.ArgumentParser:
     reset.add_argument("--all", action="store_true", help="reset every account")
     check = sub.add_parser("check", help="check services and every account")
     check.add_argument("--load", action="store_true", help="also run 10 parallel embed+chat requests")
+    check.add_argument("--rag", action="store_true",
+                       help="only the RAG regression on the hidden ragcheck account (slow, resets ragcheck)")
     access = sub.add_parser("access", help="print QR code for the lab URL")
     access.add_argument("--url", required=True)
     access.add_argument("--png", help="also write a PNG to this path")
@@ -80,6 +82,18 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Wrote {path} - open it in a browser and print.")
         return 0
 
+    workflows_dir = Path(settings.workflows_dir)
+    make_provisioner = lambda: Provisioner(settings, store, n8n_factory, litellm, qdrant,
+                                           load_templates(workflows_dir), code=load_code(workflows_dir),
+                                           golden_set=load_golden_set(Path(settings.golden_set)))
+
+    if args.command == "check" and args.rag:
+        log = lambda message: print(message, flush=True)
+        results, summary = run_rag_check(settings, store, n8n_factory, make_provisioner(), qdrant, _http_get, log=log)
+        print(f"\n{summary}\n")
+        print(format_results(results))
+        return 0 if all(r.ok for r in results) else 1
+
     if args.command == "check":
         results = run_checks(settings, store, n8n_factory, litellm, qdrant, _http_get)
         if args.load:
@@ -101,10 +115,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         return 0
 
-    workflows_dir = Path(settings.workflows_dir)
-    provisioner = Provisioner(settings, store, n8n_factory, litellm, qdrant,
-                              load_templates(workflows_dir), code=load_code(workflows_dir),
-                              golden_set=load_golden_set(Path(settings.golden_set)))
+    provisioner = make_provisioner()
     if args.command == "setup":
         try:
             provisioner.setup()

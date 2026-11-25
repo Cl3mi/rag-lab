@@ -8,6 +8,7 @@ from lab.__main__ import build_parser
     (["reset", "student01", "student02"], "reset"),
     (["reset", "--all"], "reset"),
     (["check", "--load"], "check"),
+    (["check", "--rag"], "check"),
     (["access", "--url", "http://x/", "--png", "/state/access.png"], "access"),
     (["handouts"], "handouts"),
     (["revoke-keys"], "revoke-keys"),

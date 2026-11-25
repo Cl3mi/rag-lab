@@ -2,6 +2,8 @@
 # Smoke test of the whole lab. Exit code 0 = ready for the lecture.
 #   ./check.sh          services, models, all 10 accounts
 #   ./check.sh --load   additionally 10 parallel embed+chat runs
+#   ./check.sh --rag    RAG regression on the hidden ragcheck account (~1.5 min on the dev stack with
+#                       the mock LLM; real LLM answers and judging add time). Runs only this check.
 set -uo pipefail
 source "$(dirname "$0")/scripts/lib.sh"
 cd "$LAB_ROOT"

@@ -45,6 +45,19 @@ def configure(session, name: str, enable=(), disable=(), parameters: dict | None
     session.update_workflow(wf["id"], wf)
 
 
+def set_run_label(session, label: str) -> None:
+    """Sets the label 04 Evaluate saves with its run (Set node "Run label"; keeps the assignment's id)."""
+    wf = session.get_workflow(workflow_id(session, WF_EVALUATE))
+    node = next((n for n in wf["nodes"] if n["name"] == "Run label"), None)
+    if node is None:
+        raise RagError(f'{WF_EVALUATE}: no node named Run label')
+    assignment = next((a for a in node["parameters"]["assignments"]["assignments"] if a["name"] == "label"), None)
+    if assignment is None:
+        raise RagError(f'{WF_EVALUATE}: "Run label" has no field "label"')
+    assignment["value"] = label
+    session.update_workflow(wf["id"], wf)
+
+
 def run(session, name: str, trigger: str = "Start", timeout: float = 1800, sleep=time.sleep) -> str:
     """Starts a manual run and waits for it; raises RagError with n8n's error message on failure."""
     execution_id = session.run_workflow(workflow_id(session, name), trigger)

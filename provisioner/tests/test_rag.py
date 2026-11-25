@@ -75,3 +75,14 @@ def test_latest_run_picks_newest_skips_null_and_parses_details():
 def test_latest_run_raises_without_a_dated_run(rows):
     with pytest.raises(rag.RagError, match="no evaluation run saved"):
         rag.latest_run(RunsSession(rows))
+
+
+def test_set_run_label_changes_only_the_value():
+    s = Session([])
+    s.workflows["W4"] = {"id": "W4", "name": "04 Evaluate", "nodes": [{"name": "Run label", "parameters": {
+        "assignments": {"assignments": [{"id": "a1", "name": "label", "value": "naive", "type": "string"}]},
+        "options": {}}}]}
+    rag.set_run_label(s, "docling")
+    params = s.saved["nodes"][0]["parameters"]
+    assert params["assignments"]["assignments"] == [{"id": "a1", "name": "label", "value": "docling", "type": "string"}]
+    assert params["options"] == {}
