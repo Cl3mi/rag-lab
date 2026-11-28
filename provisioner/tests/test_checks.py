@@ -202,8 +202,10 @@ def canned_run(noise, misses=(), correct=9, faithful=9, q09_abstains=True):
 
 
 def good_runs():
-    return {"naive": canned_run(0.09, misses=("q01", "q02", "q05", "q06", "q07", "q08"),
-                                correct=2, faithful=2, q09_abstains=False),
+    # naive misses mirror the measured PoC behaviour: the three stale twins poison q01 (handbook),
+    # q03/q04/q05 (travel) and q06/q07 (IT); q02 and q08 survive. 2/8 top-1, q05 missing, q09 not abstaining.
+    return {"naive": canned_run(0.09, misses=("q01", "q03", "q04", "q05", "q06", "q07"),
+                                correct=3, faithful=2, q09_abstains=False),
             "simple+fixes": canned_run(0.0),
             "docling": canned_run(0.02)}
 
