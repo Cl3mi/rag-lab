@@ -20,6 +20,19 @@ teaches; make **two stale "shadow" documents** the central villains, removed by 
 - Not tuning for the stand-in model's answer text. Correctness numbers are provisional until the tower.
 - No keyword-tightening of the golden set here (tracked separately; depends on real-model answers).
 
+## Descoped during implementation (2026-11-28)
+
+- **§2 (harder parsing/noise) was not implemented.** The handbook already carries per-page header/footer/page-number
+  boilerplate (verified by `check_handbook`), and the IT guide's `~` word-splits already exist and are verified, so
+  adding more was low value and risky. The whole naive→optimized delta now rests on the two stale shadows. Measured
+  naive top-1 is 5–6/8 and context noise ~7 % (not the lower numbers §5 anticipated).
+- **§5 numeric gates stay comparative, not absolute.** `run_rag_check` keeps its existing comparative assertions
+  (optimized ≥ 7/8 and > naive; noise < ½·naive; q05 naive-miss → fixed-hit). No hard "naive ≤ 5/8 / noise ≥ 0.15"
+  gate was added: with the PoC stand-in it would be flaky, and on the real model it could fail even when the pipeline is
+  correct. The glob↔`STALE_DOCS` consistency test (`test_docs_without_stale_glob_matches_stale_docs`) replaces the
+  §3 "note-and-value agree" test, since the exclude is a manual `fileSelector` edit documented in the README, not a
+  deactivated workflow node.
+
 ## Mechanism
 
 Naive retrieval fails because stale, near-duplicate documents outrank or corrupt the answer chunk, and

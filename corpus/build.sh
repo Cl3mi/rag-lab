@@ -57,6 +57,7 @@ for f in "${FILES[@]}"; do mv -f "$staging/$f" "$LAB_ROOT/lab/docs/$f"; done
 # Prune documents no longer in the corpus (e.g. after a rename), so a stale file cannot pollute the
 # index. Only the built FILES and .gitkeep survive.
 for existing in "$LAB_ROOT"/lab/docs/*; do
+  [[ -f "$existing" ]] || continue   # skip subdirs and the no-match glob literal
   name="$(basename "$existing")"
   [[ "$name" == ".gitkeep" ]] && continue
   keep=""
