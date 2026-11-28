@@ -6,6 +6,12 @@
 		reverse_proxy labcheck:8080
 	}
 	handle {
-		reverse_proxy n8n:5678
+		reverse_proxy n8n:5678 {
+			# The browser reaches us over https (the Cloudflare tunnel is the only entry), but
+			# cloudflared speaks plain http to Caddy, so Caddy would otherwise tell n8n
+			# X-Forwarded-Proto: http. n8n then warns about an insecure connection and will not
+			# keep its secure session cookie. Force https since the public entry is always https.
+			header_up X-Forwarded-Proto https
+		}
 	}
 }
