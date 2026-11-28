@@ -34,6 +34,25 @@ def test_login_sends_email_field_and_keeps_cookie():
     assert "n8n-auth=xyz" in seen[1].headers["cookie"]
 
 
+def test_secure_cookie_is_sent_over_internal_http():
+    # n8n marks its auth cookie Secure when N8N_SECURE_COOKIE=true (the public tunnel).
+    # The provisioner reaches n8n over the trusted internal network (http://n8n:5678), so its
+    # cookie jar must send that Secure cookie over http - otherwise every call after login 401s.
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        if request.url.path == "/rest/login":
+            cookie = "n8n-auth=sess; Path=/; HttpOnly; Secure; SameSite=Lax"
+            return httpx.Response(200, json={"data": {}}, headers={"set-cookie": cookie})
+        return httpx.Response(200, json={"data": []})
+
+    client = make_client(handler)
+    client.login("a@b", "pw")
+    client.list_users()
+    assert "n8n-auth=sess" in seen[1].headers.get("cookie", "")
+
+
 def test_invite_returns_token_from_accept_url():
     def handler(request):
         assert json.loads(request.content) == [{"email": "s@lab.local", "role": "global:member"}]

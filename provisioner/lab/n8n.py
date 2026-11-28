@@ -31,6 +31,12 @@ class N8nClient:
 
     def _call(self, method: str, path: str, **kwargs):
         response = self._http.request(method, path, **kwargs)
+        # n8n marks its auth cookie Secure when N8N_SECURE_COOKIE=true (needed for the public
+        # Cloudflare tunnel), but the provisioner reaches n8n over the trusted internal network
+        # (http://n8n:5678). httpx withholds a Secure cookie over http, so the call after
+        # /rest/login would 401; clear the flag to send it on the trusted internal link.
+        for cookie in self._http.cookies.jar:
+            cookie.secure = False
         if response.status_code >= 400:
             header = response.headers.get("retry-after", "")
             retry_after = int(header) if header.isdigit() else None
