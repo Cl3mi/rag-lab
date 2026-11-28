@@ -22,5 +22,9 @@ services:
       N8N_PROTOCOL: https
       N8N_WEBHOOK_URL: https://${PUBLIC_HOST}/
       N8N_EDITOR_BASE_URL: https://${PUBLIC_HOST}/
-      N8N_SECURE_COOKIE: "true"
+      # Off on purpose: with a secure cookie, n8n warns and drops sessions on iOS/Safari (its own
+      # "insecure URL or Safari" notice). The only entry is the https tunnel behind Caddy basic
+      # auth, and the cookie stays HttpOnly/SameSite=Lax, so students on phones log in reliably.
+      # Set to "true" if you want the stricter cookie and your class is not on Safari.
+      N8N_SECURE_COOKIE: "false"
       N8N_PROXY_HOPS: "2"
