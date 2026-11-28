@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fixture, runCode } from "./harness.mjs";
 
-const PDFS = ["Mitarbeiterhandbuch_2025.pdf", "Reisekosten-Richtlinie_2025.pdf", "Reisekosten-Richtlinie_2023.pdf", "IT-Leitfaden.pdf"];
+const PDFS = ["Mitarbeiterhandbuch_2025.pdf", "Reisekosten-Richtlinie_2025.pdf", "Reisekosten-Richtlinie_2023.pdf", "IT-Leitfaden_2025.pdf"];
 const item = (text, source = "x.pdf") => ({ text, source, type: "pdf" });
 
 test("format fix matches the Python reference on every real extraction", async () => {
@@ -23,7 +23,7 @@ test("format fix leaves Docling tables intact", async () => {
 test("remove boilerplate drops repeated page furniture and page numbers, keeps answers", async () => {
   const checks = {
     "Mitarbeiterhandbuch_2025.pdf": ["bis zu 3 Tage pro Woche", "bis 9:00 Uhr"],
-    "IT-Leitfaden.pdf": ["Bereitschaftshotline", "Ticketportal"],
+    "IT-Leitfaden_2025.pdf": ["Bereitschaftshotline", "Ticketportal"],
     "Reisekosten-Richtlinie_2025.pdf": ["Deutschland", "Gepäckaufbewahrung"],
   };
   for (const [pdf, keep] of Object.entries(checks)) {
@@ -36,7 +36,7 @@ test("remove boilerplate drops repeated page furniture and page numbers, keeps a
 test("workflow order: remove boilerplate, then format fix, on every real simple extraction", async () => {
   const keep = {
     "Mitarbeiterhandbuch_2025.pdf": ["bis zu 3 Tage pro Woche"],
-    "IT-Leitfaden.pdf": ["mindestens 14 Zeichen", "Außerhalb der Bürozeiten", "Passwörter"],
+    "IT-Leitfaden_2025.pdf": ["mindestens 14 Zeichen", "Außerhalb der Bürozeiten", "Passwörter"],
   };
   for (const pdf of PDFS) {
     const [clean] = await runCode("remove-boilerplate.js", [item(fixture(`${pdf}.simple.txt`), pdf)]);
@@ -54,7 +54,7 @@ test("remove boilerplate keeps short repeated lines (table cells)", async () => 
 
 const ROWS = () => JSON.parse(fixture("Projekt-Wissensdatenbank.rows.json"));
 const READ_FILES = { "Read files": [{ json: {}, binary: { data: { fileName: "Projekt-Wissensdatenbank.xlsx" } } },
-                                    { json: {}, binary: { data: { fileName: "IT-Leitfaden.pdf" } } }] };
+                                    { json: {}, binary: { data: { fileName: "IT-Leitfaden_2025.pdf" } } }] };
 
 test("pick text takes Docling markdown or the extracted text", async () => {
   const out = await runCode("pick-text.js", [

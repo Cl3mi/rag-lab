@@ -6,7 +6,7 @@ const helpers = new Function(loadCode("boilerplate.js") + "\nreturn { boilerplat
 
 test("boilerplate patterns find all known furniture in the simple extractions", () => {
   const hb = fixture("Mitarbeiterhandbuch_2025.pdf.simple.txt");
-  const it = fixture("IT-Leitfaden.pdf.simple.txt");
+  const it = fixture("IT-Leitfaden_2025.pdf.simple.txt");
   const covered = (text, phrase) => {
     const at = text.indexOf(phrase);
     return helpers.boilerplateRanges(text).some(([s, e]) => s <= at && at + phrase.length <= e);
@@ -31,10 +31,10 @@ test("markBoilerplate escapes HTML and wraps furniture in <mark>", () => {
 test("chunk inspector groups chunks per document and highlights furniture", async () => {
   const points = [
     { id: 1, payload: { content: "Seite 1 von 3\nHome-Office", metadata: { source: "Mitarbeiterhandbuch_2025.pdf", loc: { lines: { from: 1 } } } } },
-    { id: 2, payload: { content: "Passwörter <b>", metadata: { source: "IT-Leitfaden.pdf" } } },
+    { id: 2, payload: { content: "Passwörter <b>", metadata: { source: "IT-Leitfaden_2025.pdf" } } },
   ];
   const [out] = await runCode("chunks-page.js", [{ result: { points } }]);
-  assert.match(out.html, /<h2[^>]*>IT-Leitfaden\.pdf/);
+  assert.match(out.html, /<h2[^>]*>IT-Leitfaden_2025\.pdf/);
   assert.match(out.html, /<mark>Seite 1 von 3<\/mark>/);
   assert.match(out.html, /Passwörter &lt;b&gt;/);
   assert.match(out.html, /2 chunks/);
