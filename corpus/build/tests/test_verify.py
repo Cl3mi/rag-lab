@@ -1,7 +1,7 @@
 import json
 
 from verify import (
-    DISCLAIMER, HANDBOOK_HEADER, check_golden, check_handbook, check_legacy, check_legacy_docling,
+    DISCLAIMER, HANDBOOK_HEADER, check_golden, check_handbook, check_handbook_versions, check_legacy, check_legacy_docling,
     check_no_hyphen_artefacts, check_travel_docling, check_travel_old,
     check_travel_simple, check_ueber_uns, has_split, md_table_rows, run, squash,
 )
@@ -30,6 +30,13 @@ def test_squash():
 def test_handbook_pass_and_fail():
     assert ok(check_handbook([PAGE, PAGE]))
     assert not ok(check_handbook([PAGE, "nur Text"]))
+
+
+def test_handbook_versions_values():
+    cur = ["... bis zu 3 Tage pro Woche ... bis 9:00 Uhr bei Ihrer Teamleitung ..."]
+    old = ["... bis zu 2 Tage pro Woche ... bis 8:00 Uhr bei Ihrer Personalabteilung ... Weiterbildungsbudget beträgt 1.500 € pro Person ..."]
+    results = check_handbook_versions(cur, old)
+    assert all(r.ok for r in results), [r for r in results if not r.ok]
 
 
 def test_travel_simple():
@@ -107,11 +114,11 @@ def test_run_reports_missing_or_failed_extractions_instead_of_crashing(tmp_path)
     extract.mkdir()
     (extract / "IT-Leitfaden.pdf.docling.json").write_text(
         json.dumps({"status": "failure", "errors": ["boom"], "document": {"md_content": ""}}), encoding="utf-8")
-    (extract / "Mitarbeiterhandbuch.pdf.docling.json").write_text("not json", encoding="utf-8")
+    (extract / "Mitarbeiterhandbuch_2025.pdf.docling.json").write_text("not json", encoding="utf-8")
     results = run(tmp_path, tmp_path / "golden.yaml", tmp_path / "ueber-uns.md")
     failed = {r.name: r.detail for r in results if not r.ok}
     assert results and all(not r.ok for r in results)
     assert any("IT-Leitfaden.pdf.docling.json" in n and "failure" in d for n, d in failed.items())
-    assert any("Mitarbeiterhandbuch.pdf.docling.json" in n for n in failed)
-    assert any("Mitarbeiterhandbuch.pdf.simple.json" in n and "missing" in d for n, d in failed.items())
+    assert any("Mitarbeiterhandbuch_2025.pdf.docling.json" in n for n in failed)
+    assert any("Mitarbeiterhandbuch_2025.pdf.simple.json" in n and "missing" in d for n, d in failed.items())
     assert any("Projekt-Wissensdatenbank.xlsx" in n for n in failed)

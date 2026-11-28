@@ -55,6 +55,18 @@ def check_handbook(pages: list[str]) -> list[Result]:
                    f"missing on pages {missing}" if missing else f"{len(pages)} pages")]
 
 
+def check_handbook_versions(current_pages: list[str], stale_pages: list[str]) -> list[Result]:
+    cur, old = squash("".join(current_pages)), squash("".join(stale_pages))
+    return [
+        Result("#5 current: 3 home-office days", squash("bis zu 3 Tage pro Woche") in cur),
+        Result("#5 current: Krankmeldung 9:00 Teamleitung", squash("bis 9:00 Uhr") in cur and squash("Teamleitung") in cur),
+        Result("#5 current: no Weiterbildungsbudget", squash("Weiterbildungsbudget") not in cur),
+        Result("#5 stale: 2 home-office days", squash("bis zu 2 Tage pro Woche") in old),
+        Result("#5 stale: Krankmeldung 8:00 Personalabteilung", squash("bis 8:00 Uhr") in old and squash("Personalabteilung") in old),
+        Result("#5 stale: invents 1.500 € budget", squash("1.500") in old and squash("Weiterbildungsbudget") in old),
+    ]
+
+
 def check_travel_simple(text: str) -> list[Result]:
     glued = [line for line in text.split("\n") if "Nebenkosten" in line and any(i in line for i in NEBENKOSTEN_ITEMS)]
     return [
@@ -149,7 +161,7 @@ def check_golden(entries: list[dict], texts: dict[str, str], handbook_md: str) -
     return results
 
 
-PDFS = ("Mitarbeiterhandbuch.pdf", "Reisekosten-Richtlinie_2025.pdf", "Reisekosten-Richtlinie_2023.pdf",
+PDFS = ("Mitarbeiterhandbuch_2025.pdf", "Mitarbeiterhandbuch_2022.pdf", "Reisekosten-Richtlinie_2025.pdf", "Reisekosten-Richtlinie_2023.pdf",
         "IT-Leitfaden.pdf")
 WORKBOOK = "Projekt-Wissensdatenbank.xlsx"
 
@@ -190,10 +202,11 @@ def run(out: Path, golden: Path, ueber_uns_path: Path) -> list[Result]:
         return "\n\n".join(simple(name)["pages"])
 
     ueber_uns = ueber_uns_path.read_text(encoding="utf-8").strip()
-    handbook, new, old, it = PDFS
+    handbook, handbook_old, new, old, it = PDFS
     workbook = out / WORKBOOK
 
     results = check_handbook(simple(handbook)["pages"])
+    results += check_handbook_versions(simple(handbook)["pages"], simple(handbook_old)["pages"])
     results += check_travel_simple(simple_text(new))
     results += check_travel_docling(docling(new))
     results += check_travel_old(docling(old))
