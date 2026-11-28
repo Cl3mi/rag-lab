@@ -182,8 +182,9 @@ def test_format_results_prints_warn_and_does_not_count_it_as_failure():
 
 # ---- RAG regression (fake driver, canned runs per state) ----
 
-ALL_DOCS = {"IT-Leitfaden.pdf", "Mitarbeiterhandbuch_2025.pdf",
-            "Mitarbeiterhandbuch_2022.pdf", "Projekt-Wissensdatenbank.xlsx",
+ALL_DOCS = {"IT-Leitfaden_2025.pdf", "IT-Leitfaden_2021.pdf",
+            "Mitarbeiterhandbuch_2025.pdf", "Mitarbeiterhandbuch_2022.pdf",
+            "Projekt-Wissensdatenbank.xlsx",
             "Reisekosten-Richtlinie_2023.pdf", "Reisekosten-Richtlinie_2025.pdf"}
 
 
@@ -201,7 +202,8 @@ def canned_run(noise, misses=(), correct=9, faithful=9, q09_abstains=True):
 
 
 def good_runs():
-    return {"naive": canned_run(0.09, misses=("q05",), correct=4, faithful=4, q09_abstains=False),
+    return {"naive": canned_run(0.09, misses=("q01", "q02", "q05", "q06", "q07", "q08"),
+                                correct=2, faithful=2, q09_abstains=False),
             "simple+fixes": canned_run(0.0),
             "docling": canned_run(0.02)}
 
@@ -271,6 +273,14 @@ def test_rag_check_fails_when_q05_hits_naive(ctx):
     assert "rag simple+fixes: top-1 hit rate >= 7/8 and > naive" in failed  # 8/8 is not > 8/8
 
 
+def test_rag_check_fails_when_naive_hit_rate_too_high(ctx):
+    runs = good_runs()
+    runs["naive"] = canned_run(0.09, misses=("q05",), correct=2, faithful=2, q09_abstains=False)  # 7/8
+    results, *_ = rag_check(ctx, runs)
+    failed = {r.name: r.detail for r in results if not r.ok}
+    assert "rag naive: top-1 hit rate <= 3/8" in failed
+
+
 def test_rag_check_low_correctness_is_a_warning_not_a_failure(ctx):
     runs = good_runs()
     runs["simple+fixes"] = canned_run(0.0, correct=5)  # + q09 abstains = 6/9
@@ -292,6 +302,7 @@ def test_rag_check_failed_state_is_reported_and_next_state_still_runs(ctx):
 @pytest.mark.parametrize("stale_left,remaining", [
     ("Reisekosten-Richtlinie_2023.pdf", ALL_DOCS),
     ("Mitarbeiterhandbuch_2022.pdf", ALL_DOCS - {"Reisekosten-Richtlinie_2023.pdf"}),
+    ("IT-Leitfaden_2021.pdf", ALL_DOCS - {"Reisekosten-Richtlinie_2023.pdf", "Mitarbeiterhandbuch_2022.pdf"}),
 ])
 def test_rag_check_fails_when_a_stale_file_is_still_indexed(ctx, stale_left, remaining):
     settings, store = ctx

@@ -145,10 +145,12 @@ def format_results(results: list[Result]) -> str:
 
 # ---- RAG regression on the hidden check account (check.sh --rag) ----
 
-RAG_DOCS = frozenset({"IT-Leitfaden.pdf", "Mitarbeiterhandbuch_2025.pdf", "Mitarbeiterhandbuch_2022.pdf",
+RAG_DOCS = frozenset({"IT-Leitfaden_2025.pdf", "IT-Leitfaden_2021.pdf",
+                      "Mitarbeiterhandbuch_2025.pdf", "Mitarbeiterhandbuch_2022.pdf",
                       "Projekt-Wissensdatenbank.xlsx",
                       "Reisekosten-Richtlinie_2023.pdf", "Reisekosten-Richtlinie_2025.pdf"})
-STALE_DOCS = frozenset({"Reisekosten-Richtlinie_2023.pdf", "Mitarbeiterhandbuch_2022.pdf"})
+STALE_DOCS = frozenset({"Reisekosten-Richtlinie_2023.pdf", "Mitarbeiterhandbuch_2022.pdf",
+                        "IT-Leitfaden_2021.pdf"})
 RAG_STATES = {  # spec §11; the run label in 04 Evaluate is the state name
     "naive": {},
     "simple+fixes": {"index_enable": ["Remove boilerplate", "Format fix", "Rows as records"],
@@ -258,7 +260,15 @@ def _rag_assertions(runs: dict[str, dict]) -> list[Result]:
         _expect(fixed * 8 >= 7 * total and fixed > naive, f"{fixed}/{total}, naive {naive}/{total}")
         return f"{fixed}/{total} vs naive {naive}/{total}"
 
-    results = [_check(f"rag {NAIVE}: q05 top-1 miss (2023 file wins)", lambda: q05(NAIVE, False))]
+    def naive_ceiling() -> str:
+        naive, total = _count(need(NAIVE), "hit")
+        _expect(naive * 8 <= 3 * total, f"{naive}/{total}")
+        return f"{naive}/{total}"
+
+    results = [
+        _check(f"rag {NAIVE}: q05 top-1 miss (2023 file wins)", lambda: q05(NAIVE, False)),
+        _check(f"rag {NAIVE}: top-1 hit rate <= 3/8", lambda: naive_ceiling()),
+    ]
     for state in FIXED_STATES:
         results += [
             _check(f"rag {state}: q05 top-1 hit", lambda s=state: q05(s, True)),
