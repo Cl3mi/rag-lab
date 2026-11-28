@@ -39,6 +39,15 @@ def test_it_guide_versions(out):
     assert "Bereitschaftshotline" not in stale and "14 Zeichen" not in stale
 
 
+def test_handbook_stale_echo(out):
+    stale = " ".join(text(out / "Mitarbeiterhandbuch_2022.pdf").split())
+    current = " ".join(text(out / "Mitarbeiterhandbuch_2025.pdf").split())
+    assert "maximal 2 Home-Office-Tage pro Woche" in stale
+    assert "bis 8:00 Uhr bei der Personalabteilung" in stale
+    assert "Home-Office-Tage pro Woche" not in current  # echo is stale-only
+    assert "bis zu 3 Tage pro Woche" in current         # 2025 answer text unchanged
+
+
 def test_binding_facts(out):
     handbook = text(out / "Mitarbeiterhandbuch_2025.pdf")
     assert "bis zu 3 Tage pro Woche" in handbook and "bis 9:00 Uhr" in handbook

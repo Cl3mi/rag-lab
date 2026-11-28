@@ -24,7 +24,7 @@ Bei Einsätzen vor Ort bei Kundinnen und Kunden richten sich die Arbeitszeiten n
 
 ## Home-Office
 
-Mitarbeitende können bis zu {{ v.home_office_days }} Tage pro Woche im Home-Office arbeiten, in Abstimmung mit der Teamleitung. Termine vor Ort bei Kundinnen und Kunden sowie gemeinsame Teamtage haben Vorrang. Die Teamleitung kann deshalb in einzelnen Wochen die Anwesenheit im Büro vereinbaren.
+Mitarbeitende können bis zu {{ v.home_office_days }} Tage pro Woche im Home-Office arbeiten, in Abstimmung mit der Teamleitung. Termine vor Ort bei Kundinnen und Kunden sowie gemeinsame Teamtage haben Vorrang. Die Teamleitung kann deshalb in einzelnen Wochen die Anwesenheit im Büro vereinbaren.{% if v.is_stale %} Home-Office-Tage pro Woche: Erlaubt sind maximal {{ v.home_office_days }} Home-Office-Tage pro Woche.{% endif %}
 
 Für die Arbeit im Home-Office stellt MCIT einen Firmen-Laptop, ein Headset und auf Wunsch einen zweiten Bildschirm zur Verfügung. Sie sorgen für einen ergonomischen Arbeitsplatz und eine stabile Internetverbindung. Vertrauliche Unterlagen dürfen für Dritte nicht einsehbar sein. Ausgedruckte Kundendokumente nehmen Sie bitte nicht mit nach Hause.
 
@@ -32,7 +32,7 @@ Im Home-Office gelten dieselben Regeln zur Erreichbarkeit wie im Büro. Tragen S
 
 ## Krankmeldung
 
-Im Krankheitsfall melden Sie sich bitte bis {{ v.krank_time }} Uhr bei Ihrer {{ v.krank_recipient }} und per E-Mail an hr@mcit-consulting.example. Ab dem 3. Krankheitstag ist eine ärztliche Bestätigung vorzulegen. Bitte informieren Sie auch Ihr Projektteam, wenn an diesem Tag Termine mit Kundinnen und Kunden geplant sind, damit eine Vertretung organisiert werden kann.
+Im Krankheitsfall melden Sie sich bitte bis {{ v.krank_time }} Uhr bei Ihrer {{ v.krank_recipient }} und per E-Mail an hr@mcit-consulting.example. Ab dem 3. Krankheitstag ist eine ärztliche Bestätigung vorzulegen. Bitte informieren Sie auch Ihr Projektteam, wenn an diesem Tag Termine mit Kundinnen und Kunden geplant sind, damit eine Vertretung organisiert werden kann.{% if v.is_stale %} Krankmeldung: Melden Sie sich bis {{ v.krank_time }} Uhr bei der {{ v.krank_recipient }}.{% endif %}
 
 Erkranken Sie während einer Dienstreise oder im Urlaub, gilt dieselbe Meldepflicht. Krankenstandstage während eines Urlaubs werden nach Vorlage der ärztlichen Bestätigung nicht auf den Urlaub angerechnet.
 

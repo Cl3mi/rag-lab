@@ -5,6 +5,7 @@
   stand: Jänner 2025
   created: "2025-01-13T09:00:00+01:00"
   home_office_days: 3
+  is_stale: false
   krank_time: "9:00"
   krank_recipient: Teamleitung
   # Weiterbildung: current policy gives NO budget figure (q09 must stay unanswerable here).
@@ -15,6 +16,7 @@
   stand: Februar 2022
   created: "2022-02-11T09:00:00+01:00"
   home_office_days: 2
+  is_stale: true
   krank_time: "8:00"
   krank_recipient: Personalabteilung
   # Stale doc invents a budget that the current policy does not contain (the q09 trap).
