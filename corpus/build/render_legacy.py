@@ -36,10 +36,12 @@ def parse_blocks(source: str) -> list[tuple[str, str]]:
     return blocks
 
 
-def render_legacy_pdf(source: str, out_path: Path, *, running_head: str, title: str) -> Path:
+def render_legacy_pdf(source: str, out_path: Path, *, running_head: str, title: str, hyphenate: bool = True) -> Path:
     dic = pyphen.Pyphen(lang="de_DE")
 
-    def hyphenate(word: str) -> list[tuple[str, str]]:
+    def hyphenate_word(word: str) -> list[tuple[str, str]]:
+        if not hyphenate:
+            return []
         return [(a, b) for a, b in dic.iterate(word) if b[:1].islower()]
 
     c = canvas.Canvas(str(out_path), pagesize=A4, invariant=1)
@@ -87,7 +89,7 @@ def render_legacy_pdf(source: str, out_path: Path, *, running_head: str, title: 
             draw_line(text, BOLD, 12, 16)
             y -= 2
         else:
-            for line, justify in layout_paragraph(text, BODY_W, measure, hyphenate):
+            for line, justify in layout_paragraph(text, BODY_W, measure, hyphenate_word):
                 draw_line(line, FONT, SIZE, LEADING, justify)
             y -= 6
     c.save()

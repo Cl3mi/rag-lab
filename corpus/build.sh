@@ -9,7 +9,7 @@ OUT="$CORPUS/out"
 IMAGE=rag-lab-corpus
 FILES=(Mitarbeiterhandbuch_2025.pdf Mitarbeiterhandbuch_2022.pdf
        Reisekosten-Richtlinie_2025.pdf Reisekosten-Richtlinie_2023.pdf
-       IT-Leitfaden.pdf Projekt-Wissensdatenbank.xlsx)
+       IT-Leitfaden_2025.pdf IT-Leitfaden_2021.pdf Projekt-Wissensdatenbank.xlsx)
 
 in_corpus() { docker run --rm --user "$(id -u):$(id -g)" -v "$CORPUS:/corpus" "$IMAGE" "$@"; }
 

@@ -47,7 +47,7 @@ def build_all(src: Path, out: Path) -> list[Path]:
         v = it_versions[year]
         legacy = env.get_template("04-it-leitfaden.md.j2").render(ueber_uns=ueber_uns, v=v)
         built.append(render_legacy_pdf(legacy, out / v["file"], running_head=v["running_head"],
-                                       title=f"IT-Leitfaden {year}"))
+                                       title=f"IT-Leitfaden {year}", hyphenate=v["hyphenate"]))
 
     data = yaml.safe_load((src / "05-wissensdatenbank.yaml").read_text(encoding="utf-8"))
     built.append(render_workbook(data, out / "Projekt-Wissensdatenbank.xlsx"))

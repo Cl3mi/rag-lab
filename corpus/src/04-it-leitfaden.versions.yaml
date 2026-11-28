@@ -3,6 +3,7 @@
 "2025":
   file: IT-Leitfaden_2025.pdf
   stand: "Februar 2025"
+  hyphenate: true
   brk: "~"
   password_min: 14
   after_hours: hotline
@@ -10,6 +11,7 @@
 "2021":
   file: IT-Leitfaden_2021.pdf
   stand: "Jänner 2021"
+  hyphenate: false
   brk: ""
   password_min: 8
   after_hours: email
