@@ -18,15 +18,13 @@ Bei MCIT gilt Gleitzeit. Die Normalarbeitszeit beträgt bei Vollzeit 38,5 Stunde
 
 ## Home-Office
 
-Mitarbeitende können bis zu 3 Tage pro Woche im Home-Office arbeiten, in Abstimmung mit der Teamleitung. Termine vor Ort bei Kundinnen und Kunden sowie gemeinsame Teamtage haben Vorrang. Die Teamleitung kann deshalb in einzelnen Wochen die Anwesenheit im Büro vereinbaren. Für die Arbeit im Home-Office stellt MCIT einen Firmen-Laptop, ein Headset und auf Wunsch einen zweiten Bildschirm zur Verfügung. Sie sorgen für einen ergonomischen Arbeitsplatz und eine stabile Internetverbindung. Vertrauliche Unterlagen dürfen für Dritte nicht einsehbar sein. Ausgedruckte Kundendokumente nehmen Sie bitte nicht mit nach Hause. Im Home-Office gelten dieselben Regeln zur Erreichbarkeit wie im Büro. Tragen Sie Ihren Arbeitsort bitte im gemeinsamen Teamkalender ein, damit Ihre Kolleginnen
+Mitarbeitende können bis zu 3 Tage pro Woche im Home-Office arbeiten, in Abstimmung mit der Teamleitung. Termine vor Ort bei Kundinnen und Kunden sowie gemeinsame Teamtage haben Vorrang. Die Teamleitung kann deshalb in einzelnen Wochen die Anwesenheit im Büro vereinbaren. Für die Arbeit im HomeOffice stellt MCIT einen Firmen-Laptop, ein Headset und auf Wunsch einen zweiten Bildschirm zur Verfügung. Sie sorgen für einen ergonomischen Arbeitsplatz und eine stabile Internetverbindung. Vertrauliche Unterlagen dürfen für Dritte nicht einsehbar sein. Ausgedruckte Kundendokumente nehmen Sie bitte nicht mit nach Hause. Im Home-Office gelten dieselben Regeln zur Erreichbarkeit wie im Büro. Tragen Sie Ihren Arbeitsort bitte im gemeinsamen Teamkalender ein, damit Ihre Kolleginnen
 
 und Kollegen wissen, wo Sie arbeiten.
 
 ## Krankmeldung
 
-Im Krankheitsfall melden Sie sich bitte bis 9:00 Uhr bei Ihrer Teamleitung und per E-Mail an hr@mcit-consulting.example. Ab dem 3. Krankheitstag ist eine ärztliche Bestätigung vorzulegen. Bitte informieren Sie auch Ihr Projektteam, wenn an diesem Tag Termine mit Kundinnen und Kunden geplant sind, damit eine Vertretung organisiert werden kann. Erkranken Sie während einer Dienstreise oder im Urlaub, gilt dieselbe Meldepflicht. Krankenstandstage während eines Urlaubs werden nach Vorlage der ärztlichen
-
-Bestätigung nicht auf den Urlaub angerechnet.
+Im Krankheitsfall melden Sie sich bitte bis 9:00 Uhr bei Ihrer Teamleitung und per E-Mail an hr@mcit-consulting.example. Ab dem 3. Krankheitstag ist eine ärztliche Bestätigung vorzulegen. Bitte informieren Sie auch Ihr Projektteam, wenn an diesem Tag Termine mit Kundinnen und Kunden geplant sind, damit eine Vertretung organisiert werden kann. Erkranken Sie während einer Dienstreise oder im Urlaub, gilt dieselbe Meldepflicht. Krankenstandstage während eines Urlaubs werden nach Vorlage der ärztlichen Bestätigung nicht auf den Urlaub angerechnet.
 
 ## Urlaub
 

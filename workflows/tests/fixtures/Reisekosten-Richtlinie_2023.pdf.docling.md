@@ -30,6 +30,8 @@ Erstattet werden die tatsächlich angefallenen und belegten Kosten der folgenden
 
 Private Ausgaben wie Minibar, Unterhaltung oder Verlängerungstage werden nicht erstattet.
 
+Erstattungsfähige Nebenkosten sind: Parkgebühren, Gepäckaufbewahrung, Visagebühren.
+
 ## Tages- und Nächtigungsgelder
 
 Für jeden Reisetag steht Ihnen ein Tagesgeld für Verpflegung zu. Für Übernachtungen gilt das Nächtigungsgeld des jeweiligen Landes (Tabelle B).
@@ -42,6 +44,12 @@ Für jeden Reisetag steht Ihnen ein Tagesgeld für Verpflegung zu. Für Übernac
 | Italien     | 32,00 €     | 25,00 €           |
 
 Ist kein Nächtigungsgeld angegeben, werden die tatsächlichen Hotelkosten gegen Beleg erstattet (höchstens 120 € pro Nacht).
+
+Das Tagesgeld für Deutschland beträgt 35,00 € pro Reisetag.
+
+Übernachtungspauschale Schweiz: Für die Schweiz gibt es keine Übernachtungspauschale; die Hotelkosten werden gegen Beleg bis höchstens 120
+
+€ pro Nacht erstattet.
 
 Dauert eine Reise weniger als drei Stunden, steht kein Tagesgeld zu. Werden Mahlzeiten von Kundinnen und Kunden oder vom Hotel bezahlt, kürzt sich das Tagesgeld entsprechend den steuerlichen Regeln.
 

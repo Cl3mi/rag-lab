@@ -48,6 +48,8 @@ Beleg
 Übernachtung Hotel laut Tabelle B Rechnung
 Private Ausgaben wie Minibar, Unterhaltung oder Verlängerungstage werden nicht
 erstattet.
+Erstattungsfähige Nebenkosten sind: Parkgebühren, Gepäckaufbewahrung,
+Visagebühren.
 Tages- und Nächtigungsgelder
 Für jeden Reisetag steht Ihnen ein Tagesgeld für Verpflegung zu. Für
 Übernachtungen gilt das Nächtigungsgeld des jeweiligen Landes (Tabelle B).
@@ -58,9 +60,10 @@ Schweiz 40,00 €
 Italien 32,00 € 25,00 €
 Ist kein Nächtigungsgeld angegeben, werden die tatsächlichen Hotelkosten gegen
 Beleg erstattet (höchstens 120 € pro Nacht).
-Dauert eine Reise weniger als drei Stunden, steht kein Tagesgeld zu. Werden
-Mahlzeiten von Kundinnen und Kunden oder vom Hotel bezahlt, kürzt sich das
-Tagesgeld entsprechend den steuerlichen Regeln.
+Das Tagesgeld für Deutschland beträgt 35,00 € pro Reisetag.
+Übernachtungspauschale Schweiz: Für die Schweiz gibt es keine
+Übernachtungspauschale; die Hotelkosten werden gegen Beleg bis höchstens 120
+€ pro Nacht erstattet.
 •
 •
 •
@@ -73,6 +76,9 @@ Dieses Dokument ist ausschließlich für den internen Gebrauch bestimmt. Eine We
 Dritte ist nur mit schriftlicher Zustimmung der Geschäftsführung zulässig.
 Seite 2 von 3
 
+Dauert eine Reise weniger als drei Stunden, steht kein Tagesgeld zu. Werden
+Mahlzeiten von Kundinnen und Kunden oder vom Hotel bezahlt, kürzt sich das
+Tagesgeld entsprechend den steuerlichen Regeln.
 Abrechnung
 Rechnen Sie jede Dienstreise innerhalb von 4 Wochen nach Reiseende über das
 Abrechnungsportal ab. Laden Sie alle Belege als Foto oder PDF hoch, die

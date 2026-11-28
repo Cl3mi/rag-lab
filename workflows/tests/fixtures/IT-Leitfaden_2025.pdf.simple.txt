@@ -1,7 +1,7 @@
-IT-Leitfaden – Export aus WikiPro 4.2 – 12.03.2024 08:14
+IT-Leitfaden – Export aus WikiPro 4.2 – 03.02.2025 09:10
 - 1 -
 IT-Leitfaden für Mitarbeitende
-Stand: März 2024 · Herausgeber: Interne IT
+Stand: Februar 2025 · Herausgeber: Interne IT
 Über uns
 Die MCIT Consulting GmbH wurde 2009 in Innsbruck gegründet und berät mittelständische Unterneh-
 men in Österreich bei IT- und Managementfragen. Mit rund 120 Mitarbeitenden an den Standorten
@@ -42,7 +42,7 @@ richt scheinbar von bekannten Personen stammt. Verdächtige Nachrichten melden S
 Schaltfläche „Phishing melden“ in Ihrem Mailprogramm. Halten Sie Ihren Kalender aktuell und geben
 Sie ihn für Ihr Team frei, damit Termine einfach abgestimmt werden können.
 
-IT-Leitfaden – Export aus WikiPro 4.2 – 12.03.2024 08:14
+IT-Leitfaden – Export aus WikiPro 4.2 – 03.02.2025 09:10
 - 2 -
 Daten und Ablage
 Projektdaten werden ausschließlich in den freigegebenen Projekträumen abgelegt, nicht lokal auf dem

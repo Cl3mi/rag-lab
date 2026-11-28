@@ -1,6 +1,6 @@
 ## IT-Leitfaden für Mitarbeitende
 
-Stand: März 2024 · Herausgeber: Interne IT
+Stand: Februar 2025 · Herausgeber: Interne IT
 
 ## Über uns
 

@@ -49,12 +49,13 @@ Home-Office
 Mitarbeitende können bis zu 2 Tage pro Woche im Home-Office arbeiten, in
 Abstimmung mit der Teamleitung. Termine vor Ort bei Kundinnen und Kunden
 sowie gemeinsame Teamtage haben Vorrang. Die Teamleitung kann deshalb in
-einzelnen Wochen die Anwesenheit im Büro vereinbaren.
-Für die Arbeit im Home-Office stellt MCIT einen Firmen-Laptop, ein Headset und
-auf Wunsch einen zweiten Bildschirm zur Verfügung. Sie sorgen für einen
-ergonomischen Arbeitsplatz und eine stabile Internetverbindung. Vertrauliche
-Unterlagen dürfen für Dritte nicht einsehbar sein. Ausgedruckte
-Kundendokumente nehmen Sie bitte nicht mit nach Hause.
+einzelnen Wochen die Anwesenheit im Büro vereinbaren. Home-Office-Tage pro
+Woche: Erlaubt sind maximal 2 Home-Office-Tage pro Woche. Für die Arbeit im
+Home-Office stellt MCIT einen Firmen-Laptop, ein Headset und auf Wunsch einen
+zweiten Bildschirm zur Verfügung. Sie sorgen für einen ergonomischen
+Arbeitsplatz und eine stabile Internetverbindung. Vertrauliche Unterlagen dürfen
+für Dritte nicht einsehbar sein. Ausgedruckte Kundendokumente nehmen Sie bitte
+nicht mit nach Hause.
 Im Home-Office gelten dieselben Regeln zur Erreichbarkeit wie im Büro. Tragen Sie
 Ihren Arbeitsort bitte im gemeinsamen Teamkalender ein, damit Ihre Kolleginnen
 und Kollegen wissen, wo Sie arbeiten.
@@ -63,10 +64,10 @@ Im Krankheitsfall melden Sie sich bitte bis 8:00 Uhr bei Ihrer Personalabteilung
 und per E-Mail an hr@mcit-consulting.example. Ab dem 3. Krankheitstag ist eine
 ärztliche Bestätigung vorzulegen. Bitte informieren Sie auch Ihr Projektteam, wenn
 an diesem Tag Termine mit Kundinnen und Kunden geplant sind, damit eine
-Vertretung organisiert werden kann.
-Erkranken Sie während einer Dienstreise oder im Urlaub, gilt dieselbe Meldepflicht.
-Krankenstandstage während eines Urlaubs werden nach Vorlage der ärztlichen
-Bestätigung nicht auf den Urlaub angerechnet.
+Vertretung organisiert werden kann. Krankmeldung: Melden Sie sich bis 8:00 Uhr
+bei der Personalabteilung. Erkranken Sie während einer Dienstreise oder im
+Urlaub, gilt dieselbe Meldepflicht. Krankenstandstage während eines Urlaubs
+werden nach Vorlage der ärztlichen Bestätigung nicht auf den Urlaub angerechnet.
 MCIT Consulting GmbH · Mitarbeiterhandbuch · INTERN – VERTRAULICH
 Dieses Dokument ist ausschließlich für den internen Gebrauch bestimmt. Eine Weitergabe an
 Dritte ist nur mit schriftlicher Zustimmung der Geschäftsführung zulässig.
