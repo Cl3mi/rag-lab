@@ -155,7 +155,21 @@ Measured on the PoC stack (`LAB_MODE=poc`, chat generated via a small local Olla
 boilerplate, Format fix, Rows as records; fixed states also exclude **both** stale files). Correctness and faithfulness
 depend on the chat model — confirm them on the tower against the real model with `./check.sh --rag`:
 
-_Re-measured 2026-11-28 for the harder corpus — the table is filled in after the measurement run (plan Task 7)._
+| State | Top-1 hit rate | Context noise |
+|---|---|---|
+| naive | 6/8 | 7 % |
+| simple + fixes | 8/8 | 0 % |
+| Docling + Rows as records | 8/8 | 0 % |
+
+Naive loses the top chunk on the stale-shadowed questions — q05 (the 2023 travel policy wins) and q02 (the 2022
+handbook wins); q01 is a near-tie that flips between runs, so naive top-1 lands at 5–6/8. Excluding both stale files
+brings every answer chunk to rank 1 (8/8), and removing boilerplate drives context noise to 0.
+
+These two metrics are deterministic. **Correctness and faithfulness are model-dependent** and were measured here only
+with the small PoC stand-in model — it invents numbers and does not gain from cleaner context, so the correctness gap
+does not appear offline (naive and fixed both sit around 5–6/9). Measure them on the tower with the real model: naive
+should answer q01/q02/q05 from the stale duplicates (e.g. 35 € instead of 40 €, 2 instead of 3 Home-Office days) and
+quote a made-up Weiterbildungsbudget for q09, while the fixed states answer from the current documents and q09 abstains.
 
 With two stale duplicates poisoning six of the nine questions, naive now gets several answers wrong or outdated and the
 dedup fix recovers them; Format fix and Rows as records mostly affect the chunk inspector rather than the retrieval
