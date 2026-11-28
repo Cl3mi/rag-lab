@@ -51,6 +51,27 @@ students see in n8n; to use another uni model (`gpt-5.2`, `gpt-5-nano`, `o3`), c
 - If `.env` is lost while the Docker volumes still exist, `setup.sh` refuses to continue (the old secrets are needed to
   read the data). Restore the old `.env`, or wipe everything with `docker compose down -v`.
 
+### Public access (optional)
+
+By default students reach the lab on the LAN (`http://LAB_HOST`). To instead make a **public subdomain the single
+entry point** in class — useful when students are not on the tower's network — set `PUBLIC_HOST` in `.env`. That
+turns on an opt-in overlay (`compose.tunnel.yml`): a `cloudflared` container serves `https://<PUBLIC_HOST>` through
+a Cloudflare tunnel, and Caddy puts one shared **basic-auth** credential in front. Full functionality (editor login,
+workflow edits, re-index/evaluate, the chunk-inspector and results pages) works through the domain.
+
+One-time setup:
+
+1. In **Cloudflare Zero Trust → Networks → Tunnels**: create a tunnel, add a **public hostname** for your
+   subdomain pointing at **`http://caddy:80`**, and copy the tunnel **token**. (You can create this from any
+   machine; the token is not machine-bound. Run the `cloudflared` connector on only one machine at a time.)
+2. Hash the class password: `docker run --rm caddy:2.11.9-alpine caddy hash-password --plaintext 'YOUR-PASSWORD'`.
+3. In `.env` set `PUBLIC_HOST=n8n.clxmi.com`, `TUNNEL_TOKEN=…`, `BASIC_AUTH_USER=class`, `BASIC_AUTH_HASH='…'`.
+4. `./setup.sh` then `./check.sh`. `./show-access.sh` now prints the public URL + the basic-auth hint.
+
+While this is on, the public domain is **the** way in; the raw LAN-IP editor/webhook links are no longer canonical.
+Cleanup afterwards: blank those four `.env` lines and run `./setup.sh` (overlay off, back to LAN), then delete the
+tunnel in the Cloudflare dashboard. `TUNNEL_TOKEN` and `BASIC_AUTH_HASH` live only in `.env` (gitignored).
+
 ### Re-running `setup.sh`
 
 Always safe (unless `state/accounts.json` was lost: then the accounts are recreated empty). It never deletes student work; keys and credentials are repaired in place.
