@@ -144,36 +144,41 @@ re-evaluate (04, after changing the run label). 01: *Remove boilerplate*, *Forma
 3. One fix at a time, on the simple parser: Remove boilerplate → Format fix → Rows as records → Score threshold +
    Strict prompt. Each time: save, re-run 01 (for 01 fixes), change the label in 04's *Run label*, run 04.
    *Save 02 Chat before running 04* — Evaluate uses the saved version of Chat.
-4. Reveal: **two** documents are outdated duplicates — `Reisekosten-Richtlinie_2023.pdf` and `Mitarbeiterhandbuch_2022.pdf`.
-   The 2022 handbook even invents a Weiterbildungsbudget that the current policy does not contain, so naive answers q09
-   with a made-up figure. Students exclude both in 01's *Read files* with `/lab/docs/{IT-*,Projekt-*,*_2025*}` — keep the
-   undated IT guide and the Excel plus everything from 2025 (n8n's file selector does not support `!(…)`).
+4. Reveal: **three** documents are outdated duplicates — `Reisekosten-Richtlinie_2023.pdf`, `Mitarbeiterhandbuch_2022.pdf`
+   and `IT-Leitfaden_2021.pdf`. Each stale twin is cleaner and more question-like than its current counterpart (the 2021
+   IT guide is intact where the current one is split across line ends), so on naive it out-ranks the right document. The
+   2022 handbook even invents a Weiterbildungsbudget that the current policy does not contain, so naive answers q09 with a
+   made-up figure. Students exclude all three in 01's *Read files* with `/lab/docs/{Projekt-*,*_2025*}` — keep the Excel
+   plus everything from 2025 (n8n's file selector does not support `!(…)`).
 5. Enable **Use Docling**: a better parser fixes several problems at once (also headers/footers). Discuss what is still
    imperfect in the inspector (`&amp;`, ` · · ·` in table cells).
 
 Measured on the PoC stack (`LAB_MODE=poc`, chat generated via a small local Ollama model; simple fixes = Remove
-boilerplate, Format fix, Rows as records; fixed states also exclude **both** stale files). Correctness and faithfulness
-depend on the chat model — confirm them on the tower against the real model with `./check.sh --rag`:
+boilerplate, Format fix, Rows as records; fixed states also exclude **all three** stale files). Correctness and
+faithfulness depend on the chat model — confirm them on the tower against the real model with `./check.sh --rag`:
 
 | State | Top-1 hit rate | Context noise |
 |---|---|---|
-| naive | 6/8 | 7 % |
+| naive | _pending re-measure_ | _pending_ |
 | simple + fixes | 8/8 | 0 % |
 | Docling + Rows as records | 8/8 | 0 % |
 
-Naive loses the top chunk on the stale-shadowed questions — q05 (the 2023 travel policy wins) and q02 (the 2022
-handbook wins); q01 is a near-tie that flips between runs, so naive top-1 lands at 5–6/8. Excluding both stale files
-brings every answer chunk to rank 1 (8/8), and removing boilerplate drives context noise to 0.
+Naive loses the top chunk wherever a stale twin out-ranks the current document — q05 (2023 travel), q01/q02 (2022
+handbook echo) and q06/q07 (2021 IT guide, clean vs the `~`-split current one). With a stale twin for nearly every
+answerable question, naive top-1 drops sharply (design target ~1–3/8); q08 (Excel) has no twin and stays an honest hit.
+Excluding all three stale files brings every answer chunk to rank 1 (8/8), and removing boilerplate drives context noise
+to 0. _The exact naive numbers are pending re-measure on the PoC stack after adding the IT twin (`./check.sh --rag`)._
 
 These two metrics are deterministic. **Correctness and faithfulness are model-dependent** and were measured here only
 with the small PoC stand-in model — it invents numbers and does not gain from cleaner context, so the correctness gap
 does not appear offline (naive and fixed both sit around 5–6/9). Measure them on the tower with the real model: naive
-should answer q01/q02/q05 from the stale duplicates (e.g. 35 € instead of 40 €, 2 instead of 3 Home-Office days) and
-quote a made-up Weiterbildungsbudget for q09, while the fixed states answer from the current documents and q09 abstains.
+should answer q01/q02/q05/q06/q07 from the stale duplicates (e.g. 35 € instead of 40 €, 2 instead of 3 Home-Office days,
+8 instead of 14 password characters) and quote a made-up Weiterbildungsbudget for q09, while the fixed states answer from
+the current documents and q09 abstains.
 
-With two stale duplicates poisoning six of the nine questions, naive now gets several answers wrong or outdated and the
-dedup fix recovers them; Format fix and Rows as records mostly affect the chunk inspector rather than the retrieval
-metrics.
+With three stale duplicates poisoning most of the nine questions, naive gets many answers wrong or outdated and the
+dedup fix recovers them; Format fix and Rows as records mostly affect the chunk inspector and answer text rather than the
+top-1 metric.
 
 ## After the lecture
 
