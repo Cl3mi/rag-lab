@@ -144,22 +144,22 @@ re-evaluate (04, after changing the run label). 01: *Remove boilerplate*, *Forma
 3. One fix at a time, on the simple parser: Remove boilerplate → Format fix → Rows as records → Score threshold +
    Strict prompt. Each time: save, re-run 01 (for 01 fixes), change the label in 04's *Run label*, run 04.
    *Save 02 Chat before running 04* — Evaluate uses the saved version of Chat.
-4. Reveal: one document is an outdated version of another (`Reisekosten-Richtlinie_2023.pdf`). Students exclude it in
-   01's *Read files* with `/lab/docs/{IT-*,Mitarbeiter*,Projekt-*,*_2025*}` (n8n's file selector does not support `!(…)`).
+4. Reveal: **two** documents are outdated duplicates — `Reisekosten-Richtlinie_2023.pdf` and `Mitarbeiterhandbuch_2022.pdf`.
+   The 2022 handbook even invents a Weiterbildungsbudget that the current policy does not contain, so naive answers q09
+   with a made-up figure. Students exclude both in 01's *Read files* with `/lab/docs/{IT-*,Projekt-*,*_2025*}` — keep the
+   undated IT guide and the Excel plus everything from 2025 (n8n's file selector does not support `!(…)`).
 5. Enable **Use Docling**: a better parser fixes several problems at once (also headers/footers). Discuss what is still
    imperfect in the inspector (`&amp;`, ` · · ·` in table cells).
 
-Measured on the dev stack (simple fixes = Remove boilerplate, Format fix, Rows as records; fixed states also exclude
-the 2023 file; mock LLM, so correctness and faithfulness are 0 here — measure them on the tower with `./check.sh --rag`):
+Measured on the PoC stack (`LAB_MODE=poc`, chat generated via a small local Ollama model; simple fixes = Remove
+boilerplate, Format fix, Rows as records; fixed states also exclude **both** stale files). Correctness and faithfulness
+depend on the chat model — confirm them on the tower against the real model with `./check.sh --rag`:
 
-| State | Top-1 hit rate | Context noise | Notes |
-|---|---|---|---|
-| naive | 7/8 | 9 % | q05's best chunk comes from the 2023 file |
-| simple + fixes | 8/8 | 0 % | |
-| Docling + Rows as records | 8/8 | 0 % | index ~45 s on CPU |
+_Re-measured 2026-11-28 for the harder corpus — the table is filled in after the measurement run (plan Task 7)._
 
-Format fix and Rows as records do not move these metrics (with five documents retrieval is easy); their effect is
-visible in the chunk inspector and in the answers.
+With two stale duplicates poisoning six of the nine questions, naive now gets several answers wrong or outdated and the
+dedup fix recovers them; Format fix and Rows as records mostly affect the chunk inspector rather than the retrieval
+metrics.
 
 ## After the lecture
 
