@@ -55,3 +55,15 @@ def test_chat_model_and_golden_set_defaults_and_override():
     s = Settings.from_env(BASE_ENV)
     assert s.chat_model == "uni-gpt" and s.golden_set == "/golden-set.yaml"
     assert Settings.from_env({**BASE_ENV, "LAB_CHAT_MODEL": "uni-mistral"}).chat_model == "uni-mistral"
+
+
+def test_public_url_defaults_to_lan_host():
+    env = dict(BASE_ENV)
+    env.pop("PUBLIC_HOST", None)
+    s = Settings.from_env(env)
+    assert s.public_url == f"http://{s.lab_host}/"
+
+
+def test_public_url_uses_https_public_host_when_set():
+    s = Settings.from_env({**BASE_ENV, "PUBLIC_HOST": "n8n.clxmi.com"})
+    assert s.public_url == "https://n8n.clxmi.com/"

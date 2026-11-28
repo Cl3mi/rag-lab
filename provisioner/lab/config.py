@@ -34,10 +34,11 @@ class Settings:
     golden_set: str
     embed_models: tuple[str, ...]
     ollama_models: tuple[str, ...]
+    public_host: str = ""
 
     @property
     def public_url(self) -> str:
-        return f"http://{self.lab_host}/"
+        return f"https://{self.public_host}/" if self.public_host else f"http://{self.lab_host}/"
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":
@@ -82,4 +83,5 @@ class Settings:
             golden_set=optional("LAB_GOLDEN_SET", "/golden-set.yaml"),
             embed_models=_split(optional("LAB_EMBED_MODELS", "embed-bge-m3,embed-nomic")),
             ollama_models=_split(optional("LAB_OLLAMA_MODELS", "bge-m3,nomic-embed-text")),
+            public_host=optional("PUBLIC_HOST", ""),
         )
