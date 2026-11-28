@@ -13,7 +13,7 @@ DOCS_ALL = "/lab/docs/*"
 # n8n 2.48 globs with fast-glob without extglob ("!(…)" never matches) and escapes [ ] ( ) by default,
 # so a brace list is the exclusion that works with the node's default options (verified in Task 13).
 # The instructor shows students this pattern.
-DOCS_WITHOUT_2023 = "/lab/docs/{IT-*,Mitarbeiter*,Projekt-*,*_2025*}"
+DOCS_WITHOUT_STALE = "/lab/docs/{IT-*,Projekt-*,*_2025*}"
 RUNNING = {"new", "running", "waiting"}
 
 

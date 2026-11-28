@@ -181,7 +181,8 @@ def test_format_results_prints_warn_and_does_not_count_it_as_failure():
 
 # ---- RAG regression (fake driver, canned runs per state) ----
 
-ALL_DOCS = {"IT-Leitfaden.pdf", "Mitarbeiterhandbuch.pdf", "Projekt-Wissensdatenbank.xlsx",
+ALL_DOCS = {"IT-Leitfaden.pdf", "Mitarbeiterhandbuch_2025.pdf",
+            "Mitarbeiterhandbuch_2022.pdf", "Projekt-Wissensdatenbank.xlsx",
             "Reisekosten-Richtlinie_2023.pdf", "Reisekosten-Richtlinie_2025.pdf"}
 
 
@@ -233,7 +234,7 @@ def rag_check(ctx, runs=None, fail_state=None, pages=None):
     provisioner = Stub(reset=lambda names: events.append(("reset", tuple(names))))
     n8n = lambda: Stub(login=lambda email, password: events.append(("login", email)))
     qdrant = Stub(sources=lambda coll: ALL_DOCS if driver.state == "naive"
-                  else ALL_DOCS - {"Reisekosten-Richtlinie_2023.pdf"})
+                  else ALL_DOCS - {"Reisekosten-Richtlinie_2023.pdf", "Mitarbeiterhandbuch_2022.pdf"})
     pages = pages or {"/webhook/ragcheck/chunks": (200, "<h1>Chunk inspector</h1>"),
                       "/webhook/ragcheck/results": (200, "<h1>Evaluation results</h1>")}
     http_get = lambda url: pages[url.removeprefix(settings.n8n_url)]
@@ -251,7 +252,7 @@ def test_rag_check_all_pass_with_good_runs(ctx):
     assert "naive" in summary and "docling" in summary and "q05" in summary
     index_config = next(c for c in driver.calls if c[0] == "configure" and c[1] == "01 Index documents"
                         and c[2] == ("Use Docling", "Rows as records"))
-    assert index_config[3] == {"Read files": {"fileSelector": rag.DOCS_WITHOUT_2023}}
+    assert index_config[3] == {"Read files": {"fileSelector": rag.DOCS_WITHOUT_STALE}}
 
 
 def test_rag_check_resets_first_and_last(ctx):

@@ -5,7 +5,7 @@ import { fixture, loadCode, runCode } from "./harness.mjs";
 const helpers = new Function(loadCode("boilerplate.js") + "\nreturn { boilerplateRanges, boilerplateChars, markBoilerplate, escapeHtml };")();
 
 test("boilerplate patterns find all known furniture in the simple extractions", () => {
-  const hb = fixture("Mitarbeiterhandbuch.pdf.simple.txt");
+  const hb = fixture("Mitarbeiterhandbuch_2025.pdf.simple.txt");
   const it = fixture("IT-Leitfaden.pdf.simple.txt");
   const covered = (text, phrase) => {
     const at = text.indexOf(phrase);
@@ -30,7 +30,7 @@ test("markBoilerplate escapes HTML and wraps furniture in <mark>", () => {
 
 test("chunk inspector groups chunks per document and highlights furniture", async () => {
   const points = [
-    { id: 1, payload: { content: "Seite 1 von 3\nHome-Office", metadata: { source: "Mitarbeiterhandbuch.pdf", loc: { lines: { from: 1 } } } } },
+    { id: 1, payload: { content: "Seite 1 von 3\nHome-Office", metadata: { source: "Mitarbeiterhandbuch_2025.pdf", loc: { lines: { from: 1 } } } } },
     { id: 2, payload: { content: "Passwörter <b>", metadata: { source: "IT-Leitfaden.pdf" } } },
   ];
   const [out] = await runCode("chunks-page.js", [{ result: { points } }]);

@@ -145,15 +145,15 @@ def format_results(results: list[Result]) -> str:
 
 # ---- RAG regression on the hidden check account (check.sh --rag) ----
 
-RAG_DOCS = frozenset({"IT-Leitfaden.pdf", "Mitarbeiterhandbuch.pdf", "Projekt-Wissensdatenbank.xlsx",
+RAG_DOCS = frozenset({"IT-Leitfaden.pdf", "Mitarbeiterhandbuch_2025.pdf", "Mitarbeiterhandbuch_2022.pdf", "Projekt-Wissensdatenbank.xlsx",
                       "Reisekosten-Richtlinie_2023.pdf", "Reisekosten-Richtlinie_2025.pdf"})
-DOC_2023 = "Reisekosten-Richtlinie_2023.pdf"
+STALE_DOCS = frozenset({"Reisekosten-Richtlinie_2023.pdf", "Mitarbeiterhandbuch_2022.pdf"})
 RAG_STATES = {  # spec §11; the run label in 04 Evaluate is the state name
     "naive": {},
     "simple+fixes": {"index_enable": ["Remove boilerplate", "Format fix", "Rows as records"],
-                     "chat_enable": ["Score threshold", "Strict prompt"], "exclude_2023": True},
+                     "chat_enable": ["Score threshold", "Strict prompt"], "exclude_stale": True},
     "docling": {"index_enable": ["Use Docling", "Rows as records"],
-                "chat_enable": ["Score threshold", "Strict prompt"], "exclude_2023": True},
+                "chat_enable": ["Score threshold", "Strict prompt"], "exclude_stale": True},
 }
 NAIVE = "naive"
 FIXED_STATES = [s for s in RAG_STATES if s != NAIVE]
@@ -183,7 +183,7 @@ def run_rag_check(settings: Settings, store: AccountStore, n8n_factory: Callable
             seconds = time.monotonic() - started
             runs[state] = {**run_, "seconds": seconds}
             results.append(Result(f"rag {state}: index + evaluate", True, f"{seconds:.0f}s"))
-            expected = RAG_DOCS - {DOC_2023} if config.get("exclude_2023") else RAG_DOCS
+            expected = RAG_DOCS - STALE_DOCS if config.get("exclude_stale") else RAG_DOCS
             results.append(_check(f"rag {state}: indexed files", lambda e=expected, s=sources: _same_files(e, s)))
         results.extend(_rag_assertions(runs))
         for page, heading in RAG_PAGES.items():
@@ -198,7 +198,7 @@ def _rag_state(acc, state: str, config: dict, n8n_factory, provisioner, qdrant, 
     provisioner.reset([CHECK_ACCOUNT])
     session = n8n_factory()
     session.login(acc.email, acc.password)
-    files = {"Read files": {"fileSelector": rag.DOCS_WITHOUT_2023}} if config.get("exclude_2023") else None
+    files = {"Read files": {"fileSelector": rag.DOCS_WITHOUT_STALE}} if config.get("exclude_stale") else None
     driver.configure(session, rag.WF_INDEX, enable=config.get("index_enable", ()), parameters=files)
     driver.configure(session, WF_CHAT, enable=config.get("chat_enable", ()))
     driver.set_run_label(session, state)
