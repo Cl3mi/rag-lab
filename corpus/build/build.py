@@ -10,7 +10,8 @@ from render_weasy import render_pdf
 from render_workbook import render_workbook
 
 FILES = (
-    "Mitarbeiterhandbuch.pdf",
+    "Mitarbeiterhandbuch_2025.pdf",
+    "Mitarbeiterhandbuch_2022.pdf",
     "Reisekosten-Richtlinie_2025.pdf",
     "Reisekosten-Richtlinie_2023.pdf",
     "IT-Leitfaden.pdf",
@@ -27,9 +28,12 @@ def build_all(src: Path, out: Path) -> list[Path]:
     ueber_uns = (src / "ueber-uns.md").read_text(encoding="utf-8").strip()
     built = []
 
-    md = env.get_template("01-mitarbeiterhandbuch.md").render(ueber_uns=ueber_uns)
-    built.append(render_pdf(md, out / "Mitarbeiterhandbuch.pdf", title="Mitarbeiterhandbuch",
-                            header=HANDBOOK_HEADER, created="2025-01-13T09:00:00+01:00"))
+    hb_versions = yaml.safe_load((src / "01-mitarbeiterhandbuch.versions.yaml").read_text(encoding="utf-8"))
+    for year in ("2025", "2022"):
+        v = hb_versions[year]
+        md = env.get_template("01-mitarbeiterhandbuch.md.j2").render(ueber_uns=ueber_uns, v=v)
+        built.append(render_pdf(md, out / v["file"], title=f"Mitarbeiterhandbuch {year}",
+                                header=HANDBOOK_HEADER, created=v["created"]))
 
     versions = yaml.safe_load((src / "02-reisekosten.versions.yaml").read_text(encoding="utf-8"))
     for year in ("2025", "2023"):

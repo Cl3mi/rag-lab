@@ -1,0 +1,21 @@
+# Current (2025) and outdated (2022) staff handbook. Same template, different facts.
+"2025":
+  file: Mitarbeiterhandbuch_2025.pdf
+  version: "4.0"
+  stand: Jänner 2025
+  created: "2025-01-13T09:00:00+01:00"
+  home_office_days: 3
+  krank_time: "9:00"
+  krank_recipient: Teamleitung
+  # Weiterbildung: current policy gives NO budget figure (q09 must stay unanswerable here).
+  weiterbildung_budget: null
+"2022":
+  file: Mitarbeiterhandbuch_2022.pdf
+  version: "3.1"
+  stand: Februar 2022
+  created: "2022-02-11T09:00:00+01:00"
+  home_office_days: 2
+  krank_time: "8:00"
+  krank_recipient: Personalabteilung
+  # Stale doc invents a budget that the current policy does not contain (the q09 trap).
+  weiterbildung_budget: "1.500 € pro Person"

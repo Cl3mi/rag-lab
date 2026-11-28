@@ -7,7 +7,8 @@ source "$(cd "$(dirname "$0")/.." && pwd)/scripts/lib.sh"
 CORPUS="$LAB_ROOT/corpus"
 OUT="$CORPUS/out"
 IMAGE=rag-lab-corpus
-FILES=(Mitarbeiterhandbuch.pdf Reisekosten-Richtlinie_2025.pdf Reisekosten-Richtlinie_2023.pdf
+FILES=(Mitarbeiterhandbuch_2025.pdf Mitarbeiterhandbuch_2022.pdf
+       Reisekosten-Richtlinie_2025.pdf Reisekosten-Richtlinie_2023.pdf
        IT-Leitfaden.pdf Projekt-Wissensdatenbank.xlsx)
 
 in_corpus() { docker run --rm --user "$(id -u):$(id -g)" -v "$CORPUS:/corpus" "$IMAGE" "$@"; }

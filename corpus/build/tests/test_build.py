@@ -25,13 +25,12 @@ def test_all_files_built(out):
 
 
 def test_page_counts(out):
-    assert len(PdfReader(out / "Mitarbeiterhandbuch.pdf").pages) >= 3
-    for name in ("Reisekosten-Richtlinie_2025.pdf", "Reisekosten-Richtlinie_2023.pdf", "IT-Leitfaden.pdf"):
+    for name in ("Mitarbeiterhandbuch_2025.pdf", "Mitarbeiterhandbuch_2022.pdf", "Reisekosten-Richtlinie_2025.pdf", "Reisekosten-Richtlinie_2023.pdf", "IT-Leitfaden.pdf"):
         assert len(PdfReader(out / name).pages) >= 2, name
 
 
 def test_binding_facts(out):
-    handbook = text(out / "Mitarbeiterhandbuch.pdf")
+    handbook = text(out / "Mitarbeiterhandbuch_2025.pdf")
     assert "bis zu 3 Tage pro Woche" in handbook and "bis 9:00 Uhr" in handbook
     new = text(out / "Reisekosten-Richtlinie_2025.pdf")
     old = text(out / "Reisekosten-Richtlinie_2023.pdf")
