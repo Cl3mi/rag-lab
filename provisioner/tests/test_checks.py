@@ -1,11 +1,12 @@
 import base64
+import fnmatch
 import random
 
 import pytest
 
 from lab.accounts import AccountStore
 from lab import rag
-from lab.checks import Result, format_results, run_checks, run_load, run_rag_check
+from lab.checks import RAG_DOCS, STALE_DOCS, Result, format_results, run_checks, run_load, run_rag_check
 from lab.config import Settings
 from lab.n8n import N8nError
 
@@ -234,7 +235,7 @@ def rag_check(ctx, runs=None, fail_state=None, pages=None):
     provisioner = Stub(reset=lambda names: events.append(("reset", tuple(names))))
     n8n = lambda: Stub(login=lambda email, password: events.append(("login", email)))
     qdrant = Stub(sources=lambda coll: ALL_DOCS if driver.state == "naive"
-                  else ALL_DOCS - {"Reisekosten-Richtlinie_2023.pdf", "Mitarbeiterhandbuch_2022.pdf"})
+                  else ALL_DOCS - STALE_DOCS)
     pages = pages or {"/webhook/ragcheck/chunks": (200, "<h1>Chunk inspector</h1>"),
                       "/webhook/ragcheck/results": (200, "<h1>Evaluation results</h1>")}
     http_get = lambda url: pages[url.removeprefix(settings.n8n_url)]
@@ -288,17 +289,22 @@ def test_rag_check_failed_state_is_reported_and_next_state_still_runs(ctx):
     assert events.count(("reset", ("ragcheck",))) == 4  # one per state + final
 
 
-def test_rag_check_fails_when_the_2023_file_is_still_indexed(ctx):
+@pytest.mark.parametrize("stale_left,remaining", [
+    ("Reisekosten-Richtlinie_2023.pdf", ALL_DOCS),
+    ("Mitarbeiterhandbuch_2022.pdf", ALL_DOCS - {"Reisekosten-Richtlinie_2023.pdf"}),
+])
+def test_rag_check_fails_when_a_stale_file_is_still_indexed(ctx, stale_left, remaining):
     settings, store = ctx
     driver = FakeDriver(good_runs())
     provisioner = Stub(reset=lambda names: None)
     n8n = lambda: Stub(login=ok(None))
     http_get = lambda url: (200, "Chunk inspector Evaluation results")
-    results, _ = run_rag_check(settings, store, n8n, provisioner, Stub(sources=lambda c: ALL_DOCS), http_get,
+    results, _ = run_rag_check(settings, store, n8n, provisioner, Stub(sources=lambda c: remaining), http_get,
                                driver=driver)
     failed = {r.name: r.detail for r in results if not r.ok}
-    assert "Reisekosten-Richtlinie_2023.pdf" in failed["rag docling: indexed files"]
-    assert "rag naive: indexed files" not in failed
+    assert stale_left in failed["rag docling: indexed files"]
+    if remaining is ALL_DOCS:
+        assert "rag naive: indexed files" not in failed
 
 
 def test_rag_check_fails_on_missing_page(ctx):
@@ -318,3 +324,10 @@ def test_rag_check_resets_even_when_everything_breaks(ctx):
                                driver=FakeDriver(good_runs()))
     assert events[-1] == "reset"
     assert not any(r.ok for r in results if r.name.endswith("index + evaluate"))
+
+
+def test_docs_without_stale_glob_matches_stale_docs():
+    pattern = rag.DOCS_WITHOUT_STALE.removeprefix("/lab/docs/")
+    globs = pattern.strip("{}").split(",")
+    survivors = {d for d in RAG_DOCS if any(fnmatch.fnmatch(d, g) for g in globs)}
+    assert survivors == RAG_DOCS - STALE_DOCS

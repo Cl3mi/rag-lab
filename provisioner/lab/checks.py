@@ -145,7 +145,8 @@ def format_results(results: list[Result]) -> str:
 
 # ---- RAG regression on the hidden check account (check.sh --rag) ----
 
-RAG_DOCS = frozenset({"IT-Leitfaden.pdf", "Mitarbeiterhandbuch_2025.pdf", "Mitarbeiterhandbuch_2022.pdf", "Projekt-Wissensdatenbank.xlsx",
+RAG_DOCS = frozenset({"IT-Leitfaden.pdf", "Mitarbeiterhandbuch_2025.pdf", "Mitarbeiterhandbuch_2022.pdf",
+                      "Projekt-Wissensdatenbank.xlsx",
                       "Reisekosten-Richtlinie_2023.pdf", "Reisekosten-Richtlinie_2025.pdf"})
 STALE_DOCS = frozenset({"Reisekosten-Richtlinie_2023.pdf", "Mitarbeiterhandbuch_2022.pdf"})
 RAG_STATES = {  # spec §11; the run label in 04 Evaluate is the state name

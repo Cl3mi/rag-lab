@@ -12,6 +12,7 @@ CHAT_FIXES = ("Score threshold", "Strict prompt")
 DOCS_ALL = "/lab/docs/*"
 # n8n 2.48 globs with fast-glob without extglob ("!(…)" never matches) and escapes [ ] ( ) by default,
 # so a brace list is the exclusion that works with the node's default options (verified in Task 13).
+# It keeps the undated files and everything from 2025, dropping both stale docs (*_2023*, Mitarbeiterhandbuch_2022).
 # The instructor shows students this pattern.
 DOCS_WITHOUT_STALE = "/lab/docs/{IT-*,Projekt-*,*_2025*}"
 RUNNING = {"new", "running", "waiting"}
