@@ -48,7 +48,6 @@ def test_hyphenate_flag_toggles_syllable_splits(tmp_path):
     # before its dash, and the filler words carry no "~" and no "-").
     split = re.compile(r"\w-\n")
     n = next(n for n in range(1, 200) if split.search(render(n, True)))
-    assert split.search(render(n, True))
     assert not split.search(render(n, False))
 
 

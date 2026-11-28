@@ -11,6 +11,7 @@
 "2021":
   file: IT-Leitfaden_2021.pdf
   stand: "Jänner 2021"
+  # clean twin = brk:"" (no forced splits) + hyphenate:false (no natural hyphenation); both are required.
   hyphenate: false
   brk: ""
   password_min: 8
