@@ -15,6 +15,10 @@ for svc in caddy postgres n8n litellm ollama qdrant docling labcheck; do
   state="$(compose ps --format '{{.State}}' "$svc" 2>/dev/null)"
   [[ "$state" == "running" ]] && pass "$svc running" || fail "$svc not running" "state: ${state:-missing}. Try: ./setup.sh"
 done
+if [[ -n "$(lab_env PUBLIC_HOST)" ]]; then   # only present when the tunnel overlay is on
+  state="$(compose ps --format '{{.State}}' cloudflared 2>/dev/null)"
+  [[ "$state" == "running" ]] && pass "cloudflared running" || fail "cloudflared not running" "state: ${state:-missing}. Try: ./setup.sh"
+fi
 
 section "GPUs"
 if [[ "$MODE" == "gpu" ]]; then
