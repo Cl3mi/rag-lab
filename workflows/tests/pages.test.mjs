@@ -13,7 +13,7 @@ test("boilerplate patterns find all known furniture in the simple extractions", 
   };
   for (const p of ["MCIT Consulting GmbH · Mitarbeiterhandbuch · INTERN – VERTRAULICH", "Seite 1 von 3",
                    "Dieses Dokument ist ausschließlich für den internen Gebrauch bestimmt."]) assert.ok(covered(hb, p), p);
-  for (const p of ["IT-Leitfaden – Export aus WikiPro 4.2 – 12.03.2024 08:14", "- 1 -"]) assert.ok(covered(it, p), p);
+  for (const p of ["IT-Leitfaden – Export aus WikiPro 4.2 – 03.02.2025 09:10", "- 1 -"]) assert.ok(covered(it, p), p);
   assert.equal(helpers.boilerplateChars("Home-Office bis zu 3 Tage pro Woche."), 0);
 });
 
