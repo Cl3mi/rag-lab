@@ -2,12 +2,14 @@
 # brk is the forced word-split marker ("~"): only the current export is broken; the old one is clean.
 "2025":
   file: IT-Leitfaden_2025.pdf
+  stand: "Februar 2025"
   brk: "~"
   password_min: 14
   after_hours: hotline
   running_head: "IT-Leitfaden – Export aus WikiPro 4.2 – 03.02.2025 09:10"
 "2021":
   file: IT-Leitfaden_2021.pdf
+  stand: "Jänner 2021"
   brk: ""
   password_min: 8
   after_hours: email
