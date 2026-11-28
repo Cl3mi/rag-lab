@@ -159,15 +159,15 @@ faithfulness depend on the chat model — confirm them on the tower against the 
 
 | State | Top-1 hit rate | Context noise |
 |---|---|---|
-| naive | _pending re-measure_ | _pending_ |
+| naive | 2/8 | 8 % |
 | simple + fixes | 8/8 | 0 % |
 | Docling + Rows as records | 8/8 | 0 % |
 
-Naive loses the top chunk wherever a stale twin out-ranks the current document — q05 (2023 travel), q01/q02 (2022
-handbook echo) and q06/q07 (2021 IT guide, clean vs the `~`-split current one). With a stale twin for nearly every
-answerable question, naive top-1 drops sharply (design target ~1–3/8); q08 (Excel) has no twin and stays an honest hit.
-Excluding all three stale files brings every answer chunk to rank 1 (8/8), and removing boilerplate drives context noise
-to 0. _The exact naive numbers are pending re-measure on the PoC stack after adding the IT twin (`./check.sh --rag`)._
+Naive loses the top chunk wherever a stale twin out-ranks the current document — q01 (2022 handbook echo), q03/q04/q05
+(2023 travel echoes) and q06/q07 (2021 IT guide, clean vs the `~`-split current one): six of the eight answerable
+questions. Only q02 (the 2022 handbook's Krankmeldung echo loses the tie to the current doc) and q08 (the Excel, which
+has no stale twin) survive, so naive top-1 lands at **2/8**. Excluding all three stale files brings every answer chunk to
+rank 1 (**8/8**), and removing boilerplate drives context noise to 0.
 
 These two metrics are deterministic. **Correctness and faithfulness are model-dependent** and were measured here only
 with the small PoC stand-in model — it invents numbers and does not gain from cleaner context, so the correctness gap
