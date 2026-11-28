@@ -1,0 +1,23 @@
+# Offline proof-of-concept: real litellm/uni_llm.py adapter + real RAG, but the university API is
+# replaced by a local fake that generates through Ollama. Layered on top of compose.cpu.yml.
+# Nothing here reaches the real university API. See poc/README.md.
+services:
+  fake-uni:
+    image: python:3.13-slim
+    restart: unless-stopped
+    command: ["python", "/app/server.py"]
+    environment:
+      OLLAMA_URL: http://ollama:11434
+      POC_MODEL: ${POC_MODEL:-qwen2.5:1.5b-instruct}
+    volumes:
+      - ./poc/fake-uni/server.py:/app/server.py:ro
+    depends_on:
+      ollama: { condition: service_started }
+
+  litellm:
+    environment:
+      UNI_API_BASE: http://fake-uni:8900   # overrides .env: the adapter talks to the fake, not the uni
+      UNI_API_KEY: poc-secret
+      UNI_CLIENT_ID: poc-client
+    depends_on:
+      fake-uni: { condition: service_started }

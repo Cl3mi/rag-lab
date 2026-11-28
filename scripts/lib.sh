@@ -54,7 +54,8 @@ compose() {
     gpu) ;;
     cpu) files+=(-f "$LAB_ROOT/compose.cpu.yml") ;;
     dev) files+=(-f "$LAB_ROOT/compose.cpu.yml" -f "$LAB_ROOT/compose.dev.yml") ;;
-    *) die "Unknown LAB_MODE '$mode' in .env (use gpu, cpu or dev)" ;;
+    poc) files+=(-f "$LAB_ROOT/compose.cpu.yml" -f "$LAB_ROOT/compose.poc.yml") ;;
+    *) die "Unknown LAB_MODE '$mode' in .env (use gpu, cpu, dev or poc)" ;;
   esac
   docker compose --project-directory "$LAB_ROOT" "${files[@]}" "$@"
 }
