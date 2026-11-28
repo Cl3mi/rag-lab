@@ -99,6 +99,9 @@ def test_legacy_clean():
     assert not ok(check_legacy_clean(clean.replace("8 Zeichen", "14 Zeichen")))
     # missing the wrong password length fails too
     assert not ok(check_legacy_clean("Passwörter und it-notdienst@mcit.example"))
+    # dropping the after-hours e-mail fails only its own Result
+    no_mail = check_legacy_clean(clean.replace(" Schreiben Sie an it-notdienst@mcit.example.", ""))
+    assert [r.name for r in no_mail if not r.ok] == ["#4 stale IT: after-hours e-mail"]
 
 
 def test_no_hyphen_artefacts():

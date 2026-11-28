@@ -112,10 +112,9 @@ def check_legacy_clean(text: str) -> list[Result]:
         Result("#4 stale IT: no word splits (clean)", not any(has_split(text, w) for w in SPLIT_WORDS),
                str([w for w in SPLIT_WORDS if has_split(text, w)])),
         Result("#4 stale IT: wrong password length 8", squash("mindestens 8 Zeichen") in squash(text)),
-        Result("#4 stale IT: after-hours e-mail, no hotline",
-               squash("it-notdienst@mcit.example") in squash(text)
-               and squash("Bereitschaftshotline") not in squash(text)
-               and squash("14 Zeichen") not in squash(text)),
+        Result("#4 stale IT: after-hours e-mail", squash("it-notdienst@mcit.example") in squash(text)),
+        Result("#4 stale IT: no Bereitschaftshotline", squash("Bereitschaftshotline") not in squash(text)),
+        Result("#4 stale IT: no 14-Zeichen leak", squash("14 Zeichen") not in squash(text)),
     ]
 
 
@@ -238,7 +237,7 @@ def run(out: Path, golden: Path, ueber_uns_path: Path) -> list[Result]:
 
     cells = " ".join(str(v) for row in load_workbook(workbook).worksheets[0].iter_rows(values_only=True) for v in row if v)
     texts = {handbook: docling(handbook), new: docling(new), old: docling(old),
-             "IT-Leitfaden_2025.pdf": fix_format(simple_text(it)), workbook.name: cells}
+             it: fix_format(simple_text(it)), workbook.name: cells}
     results += check_golden(yaml.safe_load(golden.read_text(encoding="utf-8")), texts, docling(handbook))
     return results
 
