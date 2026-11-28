@@ -4,19 +4,19 @@
 # naive_behaviour / fixed_behaviour: instructor notes, not shown to students.
 - id: q01
   question: Wie viele Home-Office-Tage pro Woche sind erlaubt?
-  source_file: Mitarbeiterhandbuch.pdf
+  source_file: Mitarbeiterhandbuch_2025.pdf
   expected_keywords: ["3"]
   answer_marker: bis zu 3 Tage pro Woche
   problem: boilerplate
-  naive_behaviour: Usually answered; "bis zu 3 Tage pro Woche" sits mid-page 2 and is intact. Noise depends on chunk size - chunks that reach the page end carry the header, the confidentiality footer and "Seite 2 von 3".
+  naive_behaviour: Usually answered; "bis zu 3 Tage pro Woche" sits mid-page 2 and is intact. Noise depends on chunk size - chunks that reach the page end carry the header, the confidentiality footer and "Seite 2 von 3". The stale Mitarbeiterhandbuch_2022.pdf says 2 Tage, so naive may answer 2.
   fixed_behaviour: Answered from a clean chunk; context noise drops.
 - id: q02
   question: Bis wann muss ich mich krankmelden und bei wem?
-  source_file: Mitarbeiterhandbuch.pdf
+  source_file: Mitarbeiterhandbuch_2025.pdf
   expected_keywords: ["9:00", "Teamleitung"]
   answer_marker: bis 9:00 Uhr
   problem: boilerplate
-  naive_behaviour: The Krankmeldung section is intact on page 2, but it is directly followed by the header, the confidentiality footer and "Seite 2 von 3", so its chunk carries that noise. The answer usually survives. (The page break cuts the Arbeitszeit section, not this one.)
+  naive_behaviour: The Krankmeldung section is intact on page 2, but it is directly followed by the header, the confidentiality footer and "Seite 2 von 3", so its chunk carries that noise. The answer usually survives. (The page break cuts the Arbeitszeit section, not this one.) The 2022 shadow says 8:00 Uhr and Personalabteilung, which naive may return instead.
   fixed_behaviour: Deadline, team lead and HR email in a clean chunk; context noise drops.
 - id: q03
   question: Wie hoch ist das Tagesgeld für Deutschland?
@@ -72,5 +72,5 @@
   expected_keywords: []
   answer_marker: null
   problem: unanswerable
-  naive_behaviour: Invents an amount or generalises from the Weiterbildung section.
-  fixed_behaviour: Says the documents contain no budget figure.
+  naive_behaviour: The stale Mitarbeiterhandbuch_2022.pdf invents a 1.500 € Weiterbildungsbudget; naive quotes it as if current.
+  fixed_behaviour: Stale handbook excluded; the current policy has no budget figure, so the model abstains.
