@@ -24,7 +24,7 @@
   expected_keywords: ["40"]
   answer_marker: Deutschland
   problem: tables, old-version
-  naive_behaviour: Table flattened ("Deutschland 40,00 €", empty cell invisible); answers 35 € from the 2023 version or mixes both.
+  naive_behaviour: The 2023 version carries a clean prose echo ("Das Tagesgeld für Deutschland beträgt 35,00 € pro Reisetag.") that out-ranks the 2025 flattened table; answers 35 €.
   fixed_behaviour: 40 € (Docling table, 2023 file excluded).
 - id: q04
   question: Welche Nebenkosten sind erstattungsfähig?
@@ -32,7 +32,7 @@
   expected_keywords: ["Parkgebühren", "WLAN"]
   answer_marker: Gepäckaufbewahrung
   problem: tables, old-version
-  naive_behaviour: The list is torn from its row; WLAN missing when the 2023 version wins.
+  naive_behaviour: 'The 2023 version carries a clean prose echo ("Erstattungsfähige Nebenkosten sind: Parkgebühren, Gepäckaufbewahrung, Visagebühren.") that out-ranks the 2025 flattened table; omits WLAN.'
   fixed_behaviour: All four items including WLAN im Hotel.
 - id: q05
   question: Gibt es eine Übernachtungspauschale für die Schweiz?

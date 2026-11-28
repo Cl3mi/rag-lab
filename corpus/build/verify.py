@@ -93,6 +93,8 @@ def check_travel_old(md: str) -> list[Result]:
         Result("#3 outdated values", ["Deutschland", "35,00 €", ""] in md_table_rows(md) and "120 €" in md),
         Result("#3 no WLAN item", "WLAN" not in md),
         Result("#3 nothing says it is outdated", "veraltet" not in lower and "ersetzt" not in lower),
+        Result("#3 clean Tagesgeld echo", squash("Das Tagesgeld für Deutschland beträgt 35,00") in squash(md)),
+        Result("#3 clean Nebenkosten echo", squash("Nebenkosten sind: Parkgebühren, Gepäckaufbewahrung") in squash(md)),
     ]
 
 

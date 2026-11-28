@@ -31,7 +31,9 @@ Erstattet werden die tatsächlich angefallenen und belegten Kosten der folgenden
 
 Private Ausgaben wie Minibar, Unterhaltung oder Verlängerungstage werden nicht erstattet.
 
-## Tages- und Nächtigungsgelder
+{% if v.is_stale %}Erstattungsfähige Nebenkosten sind: {{ v.nebenkosten | join(", ") }}.
+
+{% endif %}## Tages- und Nächtigungsgelder
 
 Für jeden Reisetag steht Ihnen ein Tagesgeld für Verpflegung zu. Für Übernachtungen gilt das Nächtigungsgeld des jeweiligen Landes (Tabelle B).
 
@@ -42,7 +44,9 @@ Für jeden Reisetag steht Ihnen ein Tagesgeld für Verpflegung zu. Für Übernac
 
 Ist kein Nächtigungsgeld angegeben, werden die tatsächlichen Hotelkosten gegen Beleg erstattet (höchstens {{ v.hotel_max }} € pro Nacht).
 
-Dauert eine Reise weniger als drei Stunden, steht kein Tagesgeld zu. Werden Mahlzeiten von Kundinnen und Kunden oder vom Hotel bezahlt, kürzt sich das Tagesgeld entsprechend den steuerlichen Regeln.
+{% if v.is_stale %}{% for land, tagesgeld, _naechtigung in v.rates %}{% if land == "Deutschland" %}Das Tagesgeld für Deutschland beträgt {{ tagesgeld }} pro Reisetag.
+
+{% endif %}{% endfor %}{% endif %}Dauert eine Reise weniger als drei Stunden, steht kein Tagesgeld zu. Werden Mahlzeiten von Kundinnen und Kunden oder vom Hotel bezahlt, kürzt sich das Tagesgeld entsprechend den steuerlichen Regeln.
 
 ## Abrechnung
 
