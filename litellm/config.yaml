@@ -1,14 +1,16 @@
 # LiteLLM routes every model the students see.
-# Chat models: university API. Edit model_name (what students see) and model (openai/<uni model id>).
+# Chat models: university API, via the custom provider "uni/" in uni_llm.py (the uni API is not
+# OpenAI-compatible). Edit model_name (what students see) and model (uni/<uni model id>).
+# Uni model ids: gpt-4o, gpt-5.2, gpt-5-nano, o3, Mistral-Large-3.
 model_list:
   - model_name: uni-gpt
     litellm_params:
-      model: openai/REPLACE-WITH-UNI-MODEL-ID
+      model: uni/gpt-4o
       api_base: os.environ/UNI_API_BASE
       api_key: os.environ/UNI_API_KEY
-  - model_name: uni-claude
+  - model_name: uni-mistral
     litellm_params:
-      model: openai/REPLACE-WITH-UNI-MODEL-ID
+      model: uni/Mistral-Large-3
       api_base: os.environ/UNI_API_BASE
       api_key: os.environ/UNI_API_KEY
 
@@ -34,6 +36,9 @@ model_list:
 
 litellm_settings:
   drop_params: true
+  custom_provider_map:
+    - provider: uni
+      custom_handler: uni_llm.uni_llm
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY

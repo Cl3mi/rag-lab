@@ -44,10 +44,8 @@ if [[ -z "$(lab_env LAB_HOST)" ]]; then
 fi
 
 if [[ "$MODE" == "gpu" ]]; then
-  [[ -n "$(lab_env UNI_API_BASE)" && -n "$(lab_env UNI_API_KEY)" ]] \
-    || die "Set UNI_API_BASE and UNI_API_KEY in .env (or run ./setup.sh --dev to test without them)."
-  grep -q "REPLACE-WITH-UNI-MODEL-ID" litellm/config.yaml \
-    && die "Put the university model IDs into litellm/config.yaml (search for REPLACE-WITH-UNI-MODEL-ID)."
+  [[ -n "$(lab_env UNI_API_BASE)" && -n "$(lab_env UNI_API_KEY)" && -n "$(lab_env UNI_CLIENT_ID)" ]] \
+    || die "Set UNI_API_BASE, UNI_API_KEY and UNI_CLIENT_ID in .env (or run ./setup.sh --dev to test without them)."
   # The ollama image's entrypoint is /bin/ollama, so override it to run nvidia-smi.
   if ! gpu_out="$(docker run --rm --gpus all --entrypoint nvidia-smi "ollama/ollama:$(lab_env OLLAMA_VERSION)" -L 2>&1)"; then
     echo "$gpu_out" >&2

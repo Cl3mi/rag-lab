@@ -80,16 +80,21 @@ if [[ -z "$UNI_API_BASE" ]]; then
 else
   host="$(sed -E 's#^https?://([^/:]+).*#\1#' <<< "$UNI_API_BASE")"
   if getent hosts "$host" >/dev/null; then pass "DNS resolves $host"; else fail "DNS cannot resolve $host"; fi
-  # The key goes in on stdin so it never shows up in the process list.
-  timing="$(printf 'header = "Authorization: Bearer %s"\n' "$(lab_env UNI_API_KEY)" \
-    | curl --config - -s -o /dev/null -w '%{http_code} %{time_appconnect} %{time_total}' --max-time 15 "$UNI_API_BASE/models" 2>/dev/null)"
+  # Credentials go in on stdin so they never show up in the process list. The empty body costs
+  # no tokens: valid credentials get a validation error (4xx), invalid ones 401/403.
+  timing="$(printf 'header = "X-Client-ID: %s"\nheader = "X-Client-Secret: %s"\n' \
+      "$(lab_env UNI_CLIENT_ID)" "$(lab_env UNI_API_KEY)" \
+    | curl --config - -s -o /dev/null -w '%{http_code} %{time_appconnect} %{time_total}' --max-time 15 \
+      -H 'Content-Type: application/json' -d '{}' "${UNI_API_BASE%/}/api/v1/llm/chat" 2>/dev/null)"
   read -r status tls total <<< "$timing"
-  if [[ "$status" == "200" ]]; then
-    pass "uni API answers (TLS ${tls}s, total ${total}s)"
-  elif [[ "$status" == "401" || "$status" == "403" ]]; then
-    fail "uni API rejects the key (HTTP $status)" "Check UNI_API_KEY in .env"
+  if [[ "$status" == "401" || "$status" == "403" ]]; then
+    fail "uni API rejects the credentials (HTTP $status)" "Check UNI_CLIENT_ID and UNI_API_KEY in .env"
+  elif [[ "$status" == "404" ]]; then
+    fail "uni API has no /api/v1/llm/chat (HTTP 404)" "UNI_API_BASE must be the bare host, without a path"
+  elif [[ "$status" =~ ^[2-4][0-9][0-9]$ ]]; then
+    pass "uni API answers (HTTP $status, TLS ${tls}s, total ${total}s)"
   else
-    fail "uni API not reachable (HTTP ${status:-none})" "Proxy/firewall on campus? Try: curl -v $UNI_API_BASE/models"
+    fail "uni API not reachable (HTTP ${status:-none})" "Proxy/firewall on campus? Try: curl -v ${UNI_API_BASE%/}/"
   fi
 fi
 

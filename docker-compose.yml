@@ -71,8 +71,10 @@ services:
       DATABASE_URL: postgresql://lab:${POSTGRES_PASSWORD}@postgres:5432/litellm
       UNI_API_BASE: ${UNI_API_BASE:-}
       UNI_API_KEY: ${UNI_API_KEY:-}
+      UNI_CLIENT_ID: ${UNI_CLIENT_ID:-}
     volumes:
       - ./litellm/config.yaml:/app/config.yaml:ro
+      - ./litellm/uni_llm.py:/app/uni_llm.py:ro   # custom provider "uni/", loaded next to the config
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness', timeout=5)"]
       interval: 10s

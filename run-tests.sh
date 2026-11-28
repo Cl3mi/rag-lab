@@ -20,6 +20,10 @@ echo "== workflow code =="
 docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/workflows:/workflows" -w /workflows node:22.12.0-alpine \
   node --test 'tests/*.test.mjs'
 
+echo "== litellm uni adapter =="
+docker run --rm -v "$PWD/litellm:/lab-litellm:ro" -w /lab-litellm --entrypoint python \
+  "$(grep '^LITELLM_IMAGE=' .env.example | cut -d= -f2)" -W ignore -m unittest discover -s tests
+
 echo "== shell syntax =="
 for f in ./*.sh scripts/*.sh corpus/*.sh; do bash -n "$f" && echo "ok $f"; done
 if command -v shellcheck >/dev/null; then

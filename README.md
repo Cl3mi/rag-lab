@@ -19,8 +19,8 @@ Ubuntu LTS, NVIDIA driver + NVIDIA Container Toolkit, internet access, and:
 
 ```bash
 git clone <repo> rag-lab && cd rag-lab
-./setup.sh                    # 1st run: creates .env with generated secrets, then stops and asks for UNI_API_BASE / UNI_API_KEY
-nano .env                     # fill in UNI_API_BASE and UNI_API_KEY (nothing else)
+./setup.sh                    # 1st run: creates .env with generated secrets, then stops and asks for the UNI_* values
+nano .env                     # fill in UNI_API_BASE, UNI_API_KEY, UNI_CLIENT_ID (nothing else)
 nano litellm/config.yaml      # see "Uni API setup"
 ./setup.sh                    # 2nd run: takes a while (images + models)
 ./check.sh                    # must end with "0 failed"
@@ -31,14 +31,19 @@ nano litellm/config.yaml      # see "Uni API setup"
 - **Students** log in at the tower address with the **email** on their card (`studentXX@lab.local`), not a username.
 
 In `gpu` mode the first `./setup.sh` creates `.env`, fills in all secrets and `LAB_HOST`, and then stops with an error
-because `UNI_API_BASE` / `UNI_API_KEY` are empty (starts nothing). It stops the same way while
-`litellm/config.yaml` still contains `REPLACE-WITH-UNI-MODEL-ID`. That is expected: fix it and run `./setup.sh` again.
+because `UNI_API_BASE` / `UNI_API_KEY` / `UNI_CLIENT_ID` are empty (starts nothing). That is expected:
+fill them in and run `./setup.sh` again.
 
 ### Uni API setup
 
-In `litellm/config.yaml`, replace **both** `REPLACE-WITH-UNI-MODEL-ID` entries with real uni model IDs.
-Each `model_name` (`uni-gpt`, `uni-claude`) is the name students see in n8n; rename it if you like.
-Embeddings stay on the tower (Ollama) and need no change.
+The MCI AI API is not OpenAI-compatible (`POST /api/v1/llm/chat`, headers `X-Client-ID` / `X-Client-Secret`).
+LiteLLM translates through the custom provider `uni/` in `litellm/uni_llm.py`, so n8n still talks plain OpenAI.
+In `.env`: `UNI_API_BASE` is the bare host (no path), `UNI_CLIENT_ID` goes into `X-Client-ID`, `UNI_API_KEY` into
+`X-Client-Secret`.
+
+`litellm/config.yaml` maps `uni-gpt` → `gpt-4o` and `uni-mistral` → `Mistral-Large-3`. Each `model_name` is the name
+students see in n8n; to use another uni model (`gpt-5.2`, `gpt-5-nano`, `o3`), change `model: uni/<id>`.
+`uni-gpt` is also the model of 02 Chat and the judge in 04 Evaluate. Embeddings stay on the tower (Ollama).
 
 ### `.env` rules
 

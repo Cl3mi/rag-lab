@@ -54,4 +54,4 @@ def test_email_domain_is_lowercased():
 def test_chat_model_and_golden_set_defaults_and_override():
     s = Settings.from_env(BASE_ENV)
     assert s.chat_model == "uni-gpt" and s.golden_set == "/golden-set.yaml"
-    assert Settings.from_env({**BASE_ENV, "LAB_CHAT_MODEL": "uni-claude"}).chat_model == "uni-claude"
+    assert Settings.from_env({**BASE_ENV, "LAB_CHAT_MODEL": "uni-mistral"}).chat_model == "uni-mistral"
