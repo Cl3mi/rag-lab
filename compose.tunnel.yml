@@ -1,0 +1,26 @@
+# Opt-in public access overlay. Included by scripts/lib.sh whenever PUBLIC_HOST is set in .env.
+# Exposes n8n at https://${PUBLIC_HOST} via a Cloudflare tunnel, behind Caddy basic auth.
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:${CLOUDFLARED_VERSION}
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token ${TUNNEL_TOKEN:?set TUNNEL_TOKEN in .env to use the tunnel}
+    depends_on: [caddy]
+
+  caddy:
+    # Use a distinct config path + command override (not a volume replace) to avoid ambiguous
+    # same-target volume merging. env_file gives Caddy BASIC_AUTH_USER/HASH without compose
+    # interpolating the bcrypt "$".
+    env_file: .env
+    volumes:
+      - ./caddy/Caddyfile.public:/etc/caddy/Caddyfile.public:ro
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile.public", "--adapter", "caddyfile"]
+
+  n8n:
+    environment:
+      N8N_HOST: ${PUBLIC_HOST}
+      N8N_PROTOCOL: https
+      N8N_WEBHOOK_URL: https://${PUBLIC_HOST}/
+      N8N_EDITOR_BASE_URL: https://${PUBLIC_HOST}/
+      N8N_SECURE_COOKIE: "true"
+      N8N_PROXY_HOPS: "2"
