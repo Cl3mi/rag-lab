@@ -25,8 +25,18 @@ def test_all_files_built(out):
 
 
 def test_page_counts(out):
-    for name in ("Mitarbeiterhandbuch_2025.pdf", "Mitarbeiterhandbuch_2022.pdf", "Reisekosten-Richtlinie_2025.pdf", "Reisekosten-Richtlinie_2023.pdf", "IT-Leitfaden.pdf"):
+    for name in ("Mitarbeiterhandbuch_2025.pdf", "Mitarbeiterhandbuch_2022.pdf",
+                 "Reisekosten-Richtlinie_2025.pdf", "Reisekosten-Richtlinie_2023.pdf",
+                 "IT-Leitfaden_2025.pdf", "IT-Leitfaden_2021.pdf"):
         assert len(PdfReader(out / name).pages) >= 2, name
+
+
+def test_it_guide_versions(out):
+    current = text(out / "IT-Leitfaden_2025.pdf")
+    stale = text(out / "IT-Leitfaden_2021.pdf")
+    assert "mindestens 14 Zeichen" in current and "+43 512 0000 99" in current
+    assert "mindestens 8 Zeichen" in stale and "it-notdienst@mcit.example" in stale
+    assert "Bereitschaftshotline" not in stale and "14 Zeichen" not in stale
 
 
 def test_binding_facts(out):
@@ -42,7 +52,7 @@ def test_binding_facts(out):
 def test_ueber_uns_in_every_pdf(out):
     paragraph = "".join((SRC / "ueber-uns.md").read_text(encoding="utf-8").split())
     for name in FILES:
-        if name.endswith(".pdf") and name != "IT-Leitfaden.pdf":
+        if name.endswith(".pdf") and not name.startswith("IT-"):
             assert paragraph in "".join(text(out / name).split()), name
 
 

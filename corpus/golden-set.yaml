@@ -44,7 +44,7 @@
   fixed_behaviour: No flat rate; hotel costs against receipt, max. 150 € per night.
 - id: q06
   question: Wie lang muss ein Passwort mindestens sein?
-  source_file: IT-Leitfaden.pdf
+  source_file: IT-Leitfaden_2025.pdf
   expected_keywords: ["14"]
   answer_marker: mindestens 14 Zeichen
   problem: format
@@ -52,7 +52,7 @@
   fixed_behaviour: Clean sentence in the chunk.
 - id: q07
   question: Wie erreiche ich den IT-Support außerhalb der Bürozeiten?
-  source_file: IT-Leitfaden.pdf
+  source_file: IT-Leitfaden_2025.pdf
   expected_keywords: ["Bereitschaftshotline"]
   answer_marker: Außerhalb der Bürozeiten
   problem: format

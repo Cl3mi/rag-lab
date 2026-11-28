@@ -14,12 +14,12 @@ FILES = (
     "Mitarbeiterhandbuch_2022.pdf",
     "Reisekosten-Richtlinie_2025.pdf",
     "Reisekosten-Richtlinie_2023.pdf",
-    "IT-Leitfaden.pdf",
+    "IT-Leitfaden_2025.pdf",
+    "IT-Leitfaden_2021.pdf",
     "Projekt-Wissensdatenbank.xlsx",
 )
 HANDBOOK_HEADER = "MCIT Consulting GmbH · Mitarbeiterhandbuch · INTERN – VERTRAULICH"
 TRAVEL_HEADER = "MCIT Consulting GmbH · Reisekosten-Richtlinie · INTERN – VERTRAULICH"
-IT_RUNNING_HEAD = "IT-Leitfaden – Export aus WikiPro 4.2 – 12.03.2024 08:14"
 
 
 def build_all(src: Path, out: Path) -> list[Path]:
@@ -42,8 +42,12 @@ def build_all(src: Path, out: Path) -> list[Path]:
         built.append(render_pdf(md, out / v["file"], title=f"Reisekosten-Richtlinie {year}",
                                 header=TRAVEL_HEADER, created=v["created"]))
 
-    legacy = env.get_template("04-it-leitfaden.md").render(ueber_uns=ueber_uns)
-    built.append(render_legacy_pdf(legacy, out / "IT-Leitfaden.pdf", running_head=IT_RUNNING_HEAD, title="IT-Leitfaden"))
+    it_versions = yaml.safe_load((src / "04-it-leitfaden.versions.yaml").read_text(encoding="utf-8"))
+    for year in ("2025", "2021"):
+        v = it_versions[year]
+        legacy = env.get_template("04-it-leitfaden.md.j2").render(ueber_uns=ueber_uns, v=v)
+        built.append(render_legacy_pdf(legacy, out / v["file"], running_head=v["running_head"],
+                                       title=f"IT-Leitfaden {year}"))
 
     data = yaml.safe_load((src / "05-wissensdatenbank.yaml").read_text(encoding="utf-8"))
     built.append(render_workbook(data, out / "Projekt-Wissensdatenbank.xlsx"))
