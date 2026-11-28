@@ -40,7 +40,7 @@
   expected_keywords: ["Beleg", "150"]
   answer_marker: Ist kein Nächtigungsgeld angegeben
   problem: tables, old-version
-  naive_behaviour: The empty cell is invisible; may claim a flat rate or quote 120 € from 2023.
+  naive_behaviour: 'The 2023 version carries a clean prose echo ("Übernachtungspauschale Schweiz: Für die Schweiz gibt es keine Übernachtungspauschale; ... bis höchstens 120 € pro Nacht") that echoes the question''s exact words and out-ranks the 2025 chunk; quotes 120 € instead of 150.'
   fixed_behaviour: No flat rate; hotel costs against receipt, max. 150 € per night.
 - id: q06
   question: Wie lang muss ein Passwort mindestens sein?

@@ -62,7 +62,9 @@ def test_travel_docling():
 def test_travel_old():
     old = ("| Deutschland | 35,00 € |  |\nhöchstens 120 € pro Nacht"
            "\nDas Tagesgeld für Deutschland beträgt 35,00 € pro Reisetag."
-           "\nErstattungsfähige Nebenkosten sind: Parkgebühren, Gepäckaufbewahrung, Visagebühren.")
+           "\nErstattungsfähige Nebenkosten sind: Parkgebühren, Gepäckaufbewahrung, Visagebühren."
+           "\nÜbernachtungspauschale Schweiz: Für die Schweiz gibt es keine Übernachtungspauschale;"
+           " die Hotelkosten werden gegen Beleg bis höchstens 120 € pro Nacht erstattet.")
     assert ok(check_travel_old(old))
     assert not ok(check_travel_old(old + "\nDiese Fassung ist veraltet."))
     assert not ok(check_travel_old(old + "\nWLAN im Hotel"))

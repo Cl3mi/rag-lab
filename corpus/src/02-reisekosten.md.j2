@@ -46,7 +46,9 @@ Ist kein Nächtigungsgeld angegeben, werden die tatsächlichen Hotelkosten gegen
 
 {% if v.is_stale %}{% for land, tagesgeld, _naechtigung in v.rates %}{% if land == "Deutschland" %}Das Tagesgeld für Deutschland beträgt {{ tagesgeld }} pro Reisetag.
 
-{% endif %}{% endfor %}{% endif %}Dauert eine Reise weniger als drei Stunden, steht kein Tagesgeld zu. Werden Mahlzeiten von Kundinnen und Kunden oder vom Hotel bezahlt, kürzt sich das Tagesgeld entsprechend den steuerlichen Regeln.
+{% endif %}{% endfor %}Übernachtungspauschale Schweiz: Für die Schweiz gibt es keine Übernachtungspauschale; die Hotelkosten werden gegen Beleg bis höchstens {{ v.hotel_max }} € pro Nacht erstattet.
+
+{% endif %}Dauert eine Reise weniger als drei Stunden, steht kein Tagesgeld zu. Werden Mahlzeiten von Kundinnen und Kunden oder vom Hotel bezahlt, kürzt sich das Tagesgeld entsprechend den steuerlichen Regeln.
 
 ## Abrechnung
 
