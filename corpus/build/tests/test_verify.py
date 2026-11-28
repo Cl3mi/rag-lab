@@ -1,7 +1,8 @@
 import json
 
 from verify import (
-    DISCLAIMER, HANDBOOK_HEADER, check_golden, check_handbook, check_handbook_versions, check_legacy, check_legacy_docling,
+    DISCLAIMER, HANDBOOK_HEADER, check_golden, check_handbook, check_handbook_versions, check_legacy,
+    check_legacy_clean, check_legacy_docling,
     check_no_hyphen_artefacts, check_travel_docling, check_travel_old,
     check_travel_simple, check_ueber_uns, has_split, md_table_rows, run, squash,
 )
@@ -34,7 +35,8 @@ def test_handbook_pass_and_fail():
 
 def test_handbook_versions_values():
     cur = ["... bis zu 3 Tage pro Woche ... bis 9:00 Uhr bei Ihrer Teamleitung ..."]
-    old = ["... bis zu 2 Tage pro Woche ... bis 8:00 Uhr bei Ihrer Personalabteilung ... Weiterbildungsbudget beträgt 1.500 € pro Person ..."]
+    old = ["... bis zu 2 Tage pro Woche ... bis 8:00 Uhr bei Ihrer Personalabteilung ... Weiterbildungsbudget beträgt 1.500 € pro Person ..."
+           " ... maximal 2 Home-Office-Tage pro Woche ... Krankmeldung bis 8:00 Uhr bei der Personalabteilung ..."]
     results = check_handbook_versions(cur, old)
     assert all(r.ok for r in results), [r for r in results if not r.ok]
 
@@ -87,6 +89,18 @@ def test_legacy_docling():
     assert not ok(check_legacy_docling("Passwörter und das Ticketportal"))
 
 
+def test_legacy_clean():
+    clean = "Passwörter mit mindestens 8 Zeichen. Schreiben Sie an it-notdienst@mcit.example."
+    assert ok(check_legacy_clean(clean))
+    # a leftover forced split fails the clean assertion
+    assert not ok(check_legacy_clean(clean.replace("Passwörter", "Pass-\nwörter")))
+    # the current-guide facts must be absent from the stale twin
+    assert not ok(check_legacy_clean(clean + " Bereitschaftshotline rund um die Uhr"))
+    assert not ok(check_legacy_clean(clean.replace("8 Zeichen", "14 Zeichen")))
+    # missing the wrong password length fails too
+    assert not ok(check_legacy_clean("Passwörter und it-notdienst@mcit.example"))
+
+
 def test_no_hyphen_artefacts():
     assert ok(check_no_hyphen_artefacts("x.pdf", "per E-\nMail und ERP-\nund"))
     assert not ok(check_no_hyphen_artefacts("x.pdf", "Krankenstands-\ntage"))
@@ -112,13 +126,13 @@ def test_golden():
 def test_run_reports_missing_or_failed_extractions_instead_of_crashing(tmp_path):
     extract = tmp_path / "extract"
     extract.mkdir()
-    (extract / "IT-Leitfaden.pdf.docling.json").write_text(
+    (extract / "IT-Leitfaden_2025.pdf.docling.json").write_text(
         json.dumps({"status": "failure", "errors": ["boom"], "document": {"md_content": ""}}), encoding="utf-8")
     (extract / "Mitarbeiterhandbuch_2025.pdf.docling.json").write_text("not json", encoding="utf-8")
     results = run(tmp_path, tmp_path / "golden.yaml", tmp_path / "ueber-uns.md")
     failed = {r.name: r.detail for r in results if not r.ok}
     assert results and all(not r.ok for r in results)
-    assert any("IT-Leitfaden.pdf.docling.json" in n and "failure" in d for n, d in failed.items())
+    assert any("IT-Leitfaden_2025.pdf.docling.json" in n and "failure" in d for n, d in failed.items())
     assert any("Mitarbeiterhandbuch_2025.pdf.docling.json" in n for n in failed)
     assert any("Mitarbeiterhandbuch_2025.pdf.simple.json" in n and "missing" in d for n, d in failed.items())
     assert any("Projekt-Wissensdatenbank.xlsx" in n for n in failed)

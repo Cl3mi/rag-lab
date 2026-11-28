@@ -64,6 +64,8 @@ def check_handbook_versions(current_pages: list[str], stale_pages: list[str]) ->
         Result("#5 stale: 2 home-office days", squash("bis zu 2 Tage pro Woche") in old),
         Result("#5 stale: Krankmeldung 8:00 Personalabteilung", squash("bis 8:00 Uhr") in old and squash("Personalabteilung") in old),
         Result("#5 stale: invents 1.500 € budget", squash("1.500") in old and squash("Weiterbildungsbudget") in old),
+        Result("#5 stale: clean home-office echo", squash("maximal 2 Home-Office-Tage pro Woche") in old),
+        Result("#5 stale: clean Krankmeldung echo", squash("bis 8:00 Uhr bei der Personalabteilung") in old),
     ]
 
 
@@ -101,6 +103,19 @@ def check_legacy(text: str, producer: str | None) -> list[Result]:
                str([w for w in SPLIT_WORDS if not has_split(text, w)])),
         Result("#4 format fix restores the words", all(w in fixed for w in SPLIT_WORDS)),
         Result("#4 producer", producer == LEGACY_PRODUCER, str(producer)),
+    ]
+
+
+def check_legacy_clean(text: str) -> list[Result]:
+    """The stale 2021 IT guide is clean (no forced splits) with the wrong facts."""
+    return [
+        Result("#4 stale IT: no word splits (clean)", not any(has_split(text, w) for w in SPLIT_WORDS),
+               str([w for w in SPLIT_WORDS if has_split(text, w)])),
+        Result("#4 stale IT: wrong password length 8", squash("mindestens 8 Zeichen") in squash(text)),
+        Result("#4 stale IT: after-hours e-mail, no hotline",
+               squash("it-notdienst@mcit.example") in squash(text)
+               and squash("Bereitschaftshotline") not in squash(text)
+               and squash("14 Zeichen") not in squash(text)),
     ]
 
 
@@ -161,8 +176,9 @@ def check_golden(entries: list[dict], texts: dict[str, str], handbook_md: str) -
     return results
 
 
-PDFS = ("Mitarbeiterhandbuch_2025.pdf", "Mitarbeiterhandbuch_2022.pdf", "Reisekosten-Richtlinie_2025.pdf", "Reisekosten-Richtlinie_2023.pdf",
-        "IT-Leitfaden.pdf")
+PDFS = ("Mitarbeiterhandbuch_2025.pdf", "Mitarbeiterhandbuch_2022.pdf",
+        "Reisekosten-Richtlinie_2025.pdf", "Reisekosten-Richtlinie_2023.pdf",
+        "IT-Leitfaden_2025.pdf", "IT-Leitfaden_2021.pdf")
 WORKBOOK = "Projekt-Wissensdatenbank.xlsx"
 
 
@@ -202,7 +218,7 @@ def run(out: Path, golden: Path, ueber_uns_path: Path) -> list[Result]:
         return "\n\n".join(simple(name)["pages"])
 
     ueber_uns = ueber_uns_path.read_text(encoding="utf-8").strip()
-    handbook, handbook_old, new, old, it = PDFS
+    handbook, handbook_old, new, old, it, it_old = PDFS
     workbook = out / WORKBOOK
 
     results = check_handbook(simple(handbook)["pages"])
@@ -212,15 +228,17 @@ def run(out: Path, golden: Path, ueber_uns_path: Path) -> list[Result]:
     results += check_travel_old(docling(old))
     results += check_legacy(simple_text(it), simple(it)["producer"])
     results += check_legacy_docling(docling(it))
+    results += check_legacy_clean(simple_text(it_old))
     for name in (handbook, new, old):
         results += check_no_hyphen_artefacts(name, simple_text(name))
         results += check_ueber_uns(name, simple_text(name), ueber_uns)
     results += check_ueber_uns(it, fix_format(simple_text(it)), ueber_uns)
+    results += check_ueber_uns(it_old, simple_text(it_old), ueber_uns)
     results += check_workbook(workbook)
 
     cells = " ".join(str(v) for row in load_workbook(workbook).worksheets[0].iter_rows(values_only=True) for v in row if v)
     texts = {handbook: docling(handbook), new: docling(new), old: docling(old),
-             it: fix_format(simple_text(it)), workbook.name: cells}
+             "IT-Leitfaden_2025.pdf": fix_format(simple_text(it)), workbook.name: cells}
     results += check_golden(yaml.safe_load(golden.read_text(encoding="utf-8")), texts, docling(handbook))
     return results
 
