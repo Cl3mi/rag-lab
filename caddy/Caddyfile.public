@@ -1,0 +1,11 @@
+:80 {
+	basic_auth {
+		{$BASIC_AUTH_USER} {$BASIC_AUTH_HASH}
+	}
+	handle /lab-check* {
+		reverse_proxy labcheck:8080
+	}
+	handle {
+		reverse_proxy n8n:5678
+	}
+}

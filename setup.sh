@@ -43,6 +43,18 @@ if [[ -z "$(lab_env LAB_HOST)" ]]; then
   fi
 fi
 
+# Public-access overlay (any mode): if PUBLIC_HOST is set, the tunnel + basic auth also need these.
+if [[ -n "$(lab_env PUBLIC_HOST)" ]]; then
+  if [[ -z "$(lab_env TUNNEL_TOKEN)" || -z "$(lab_env BASIC_AUTH_USER)" || -z "$(lab_env BASIC_AUTH_HASH)" ]]; then
+    echo "PUBLIC_HOST is set, so the Cloudflare tunnel overlay is on. It also needs:" >&2
+    echo "  TUNNEL_TOKEN      (Cloudflare Zero Trust > Networks > Tunnels)" >&2
+    echo "  BASIC_AUTH_USER   (shared class username)" >&2
+    echo "  BASIC_AUTH_HASH   generate with:" >&2
+    echo "    docker run --rm caddy:$(lab_env CADDY_VERSION) caddy hash-password --plaintext 'YOUR-PASSWORD'" >&2
+    die "Set TUNNEL_TOKEN, BASIC_AUTH_USER and BASIC_AUTH_HASH in .env (or blank PUBLIC_HOST for LAN-only)."
+  fi
+fi
+
 if [[ "$MODE" == "gpu" ]]; then
   [[ -n "$(lab_env UNI_API_BASE)" && -n "$(lab_env UNI_API_KEY)" && -n "$(lab_env UNI_CLIENT_ID)" ]] \
     || die "Set UNI_API_BASE, UNI_API_KEY and UNI_CLIENT_ID in .env (or run ./setup.sh --dev to test without them)."

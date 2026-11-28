@@ -74,7 +74,14 @@ if [[ $mdns -eq 1 ]]; then
   pass "Announcing http://rag-lab.local -> $chosen (stop: sudo systemctl stop rag-lab-mdns)"
 fi
 
+public_host="$(lab_env PUBLIC_HOST)"
 section "Students open"
-lab access --url "http://$chosen/" --png /state/access.png
-info "QR code for slides: state/access.png"
-info "Network test page:  http://$chosen/lab-check"
+if [[ -n "$public_host" ]]; then
+  lab access --url "https://$public_host/" --png /state/access.png
+  info "QR code for slides: state/access.png"
+  info "Behind Cloudflare basic auth - username: $(lab_env BASIC_AUTH_USER)  (password: the one you hashed into BASIC_AUTH_HASH)"
+else
+  lab access --url "http://$chosen/" --png /state/access.png
+  info "QR code for slides: state/access.png"
+  info "Network test page:  http://$chosen/lab-check"
+fi
