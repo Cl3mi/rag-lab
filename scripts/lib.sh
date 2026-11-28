@@ -57,6 +57,8 @@ compose() {
     poc) files+=(-f "$LAB_ROOT/compose.cpu.yml" -f "$LAB_ROOT/compose.poc.yml") ;;
     *) die "Unknown LAB_MODE '$mode' in .env (use gpu, cpu, dev or poc)" ;;
   esac
+  # Opt-in public-access overlay (Cloudflare tunnel + Caddy basic auth), independent of LAB_MODE.
+  [[ -n "$(lab_env PUBLIC_HOST)" ]] && files+=(-f "$LAB_ROOT/compose.tunnel.yml")
   docker compose --project-directory "$LAB_ROOT" "${files[@]}" "$@"
 }
 
