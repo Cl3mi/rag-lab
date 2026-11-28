@@ -54,6 +54,15 @@ trap 'rm -rf "$staging"' EXIT
 for f in "${FILES[@]}"; do cp "$OUT/$f" "$staging/$f"; done
 mkdir -p "$LAB_ROOT/lab/docs"
 for f in "${FILES[@]}"; do mv -f "$staging/$f" "$LAB_ROOT/lab/docs/$f"; done
+# Prune documents no longer in the corpus (e.g. after a rename), so a stale file cannot pollute the
+# index. Only the built FILES and .gitkeep survive.
+for existing in "$LAB_ROOT"/lab/docs/*; do
+  name="$(basename "$existing")"
+  [[ "$name" == ".gitkeep" ]] && continue
+  keep=""
+  for f in "${FILES[@]}"; do [[ "$name" == "$f" ]] && keep=1 && break; done
+  [[ -n "$keep" ]] || { rm -f "$existing"; echo "  pruned stale $name"; }
+done
 pass "copied ${#FILES[@]} files to lab/docs/"
 
 # Runs on every build (after extraction), independent of whether lab/docs/ changed.
