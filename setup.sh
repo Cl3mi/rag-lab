@@ -45,6 +45,8 @@ fi
 
 # Public-access overlay (any mode): if PUBLIC_HOST is set, the tunnel + basic auth also need these.
 if [[ -n "$(lab_env PUBLIC_HOST)" ]]; then
+  # Backfill the pinned image tag for .env files created before the tunnel overlay existed.
+  [[ -n "$(lab_env CLOUDFLARED_VERSION)" ]] || set_env_value CLOUDFLARED_VERSION 2025.8.1
   if [[ -z "$(lab_env TUNNEL_TOKEN)" || -z "$(lab_env BASIC_AUTH_USER)" || -z "$(lab_env BASIC_AUTH_HASH)" ]]; then
     echo "PUBLIC_HOST is set, so the Cloudflare tunnel overlay is on. It also needs:" >&2
     echo "  TUNNEL_TOKEN      (Cloudflare Zero Trust > Networks > Tunnels)" >&2
@@ -52,6 +54,13 @@ if [[ -n "$(lab_env PUBLIC_HOST)" ]]; then
     echo "  BASIC_AUTH_HASH   generate with:" >&2
     echo "    docker run --rm caddy:$(lab_env CADDY_VERSION) caddy hash-password --plaintext 'YOUR-PASSWORD'" >&2
     die "Set TUNNEL_TOKEN, BASIC_AUTH_USER and BASIC_AUTH_HASH in .env (or blank PUBLIC_HOST for LAN-only)."
+  fi
+  # docker compose interpolates '$' in env values, and bcrypt hashes are full of them ($2a$14$...).
+  # Escape each '$' as '$$' so compose hands Caddy the real hash. Idempotent: bcrypt never has '$$'.
+  hash="$(lab_env BASIC_AUTH_HASH)"
+  if [[ "$hash" == *'$'* && "$hash" != *'$$'* ]]; then
+    set_env_value BASIC_AUTH_HASH "${hash//\$/\$\$}"
+    echo "Escaped '\$' to '\$\$' in BASIC_AUTH_HASH so docker compose passes it to Caddy intact."
   fi
 fi
 
