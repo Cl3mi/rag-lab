@@ -28,7 +28,11 @@ nano litellm/config.yaml      # see "Uni API setup"
 
 - Access cards to print: `state/handouts.html`.
 - **Instructor login:** printed at the end of `setup.sh` and stored in `.env` (`LAB_OWNER_EMAIL` / `LAB_OWNER_PASSWORD`).
+  This is n8n's **admin** account — it sees every account's workflows but not their credentials, so running a student's
+  workflow here fails at the first credential node and n8n redacts the output ("credential you don't have access to").
+  **To demo or test the lab, log in with a student or tutor account** (e.g. `tutor01`), where everything is visible.
 - **Students** log in at the tower address with the **email** on their card (`studentXX@lab.local`), not a username.
+  First step on any account: run **01 Index** once, then open **02 Chat** (02 needs the collection 01 builds).
 
 In `gpu` mode the first `./setup.sh` creates `.env`, fills in all secrets and `LAB_HOST`, and then stops with an error
 because `UNI_API_BASE` / `UNI_API_KEY` / `UNI_CLIENT_ID` are empty (starts nothing). That is expected:

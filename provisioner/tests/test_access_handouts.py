@@ -23,6 +23,8 @@ def test_handouts_contain_every_account_with_password_and_url():
         assert acc.email in html and acc.password in html
     assert html.count("http://10.0.0.5/") >= 10
     assert html.count("<svg") == 10
+    # Every card tells students the order that avoids the "02 Chat on an un-indexed account" trap.
+    assert html.count('run "01 Index" once, then open "02 Chat"') == len(store.accounts())
 
 
 def test_handouts_escape_html_in_passwords():
