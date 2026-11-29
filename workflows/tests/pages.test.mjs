@@ -71,3 +71,43 @@ test("retrieved chunks: one item per hit", async () => {
     { id: "b", score: 0.42, payload: { content: "T2", metadata: { source: "B.pdf" } } }] }]);
   assert.deepEqual(out, [{ source: "A.pdf", score: 0.71, text: "T1" }, { source: "B.pdf", score: 0.42, text: "T2" }]);
 });
+
+// --- Clippy: the dismissable mascot that nudges the next step in the RAG loop ---
+
+test("clippy appears on the chunk inspector with a paperclip and context tips", async () => {
+  // empty collection -> steer to indexing
+  const [empty] = await runCode("chunks-page.js", [{ status: { error: "Not found" } }]);
+  assert.match(empty.html, /class="clippy"/);
+  assert.match(empty.html, /class="clippy-pin"/);          // the SVG paperclip mascot
+  assert.match(empty.html, /haven't indexed yet.*01 Index documents/s);
+
+  // clean index -> steer to Evaluate
+  const clean = [{ id: 1, payload: { content: "Home-Office bis zu 3 Tage.", metadata: { source: "A.pdf", loc: { lines: { from: 1 } } } } }];
+  const [ok] = await runCode("chunks-page.js", [{ result: { points: clean } }]);
+  assert.match(ok.html, /indexed <b>1 chunks<\/b> across <b>1 documents<\/b>/);
+  assert.match(ok.html, /04 Evaluate/);
+
+  // a document heavy in boilerplate -> steer to Remove boilerplate
+  const noisy = [{ id: 1, payload: { content: "Seite 1 von 3" + "x".repeat(6), metadata: { source: "Noisy.pdf", loc: { lines: { from: 1 } } } } }];
+  const [bad] = await runCode("chunks-page.js", [{ result: { points: noisy } }]);
+  assert.match(bad.html, /<b>Noisy\.pdf<\/b> is \d+% boilerplate/);
+  assert.match(bad.html, /Remove boilerplate/);
+});
+
+test("clippy appears on the results page and compares runs", async () => {
+  const [empty] = await runCode("results-page.js", [{}]);
+  assert.match(empty.html, /class="clippy"/);
+  assert.match(empty.html, /no runs yet.*04 Evaluate/s);
+
+  const run = (label, run_at, hit) => ({ label, run_at, hit_rate: hit, correctness: 0.5, faithfulness: 0.5, context_noise: 0.1, details: "[]" });
+  const [one] = await runCode("results-page.js", [run("baseline", "2026-01-01", 0.5)]);
+  assert.match(one.html, /one run \(<b>baseline<\/b>\)/);
+  assert.match(one.html, /Score threshold/);
+
+  // newest first in the page; baseline is the oldest. hit rate 50% -> 80% = improvement
+  const [up] = await runCode("results-page.js", [run("tuned", "2026-01-02", 0.8), run("baseline", "2026-01-01", 0.5)]);
+  assert.match(up.html, /climbed from 50 % to 80 %/);
+
+  const [down] = await runCode("results-page.js", [run("tuned", "2026-01-02", 0.3), run("baseline", "2026-01-01", 0.5)]);
+  assert.match(down.html, /slipped from 50 % to 30 %/);
+});

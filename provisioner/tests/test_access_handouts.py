@@ -39,3 +39,6 @@ def test_handouts_list_page_urls_per_account():
     html = render_handouts("http://10.0.0.5/", store.accounts())
     assert "http://10.0.0.5/webhook/student03/chunks" in html
     assert "http://10.0.0.5/webhook/tutor02/results" in html
+    # Chunks/Results are webhook pages: executing the workflow in the n8n editor shows no page,
+    # so each card tells students to open the URL in a browser (both pages, every account).
+    assert html.count("Open in browser") == 2 * len(store.accounts())

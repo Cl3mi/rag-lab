@@ -258,3 +258,11 @@ def test_no_sticky_note_covers_a_node():
         for note in sticky_notes(wf):
             for node in others:
                 assert not overlaps(note, node), (name, note["name"], node["name"])
+
+
+def test_pages_wire_in_the_clippy_helper():
+    # Both webhook pages embed the Clippy mascot (via the shared @include clippy.js) so students
+    # get a next-step nudge when they open the page in a browser.
+    for name in ("03 Chunk inspector", "05 Results"):
+        code = nodes(name)["Build page"]["parameters"]["jsCode"]
+        assert 'class="clippy"' in code and "clippy-pin" in code, name

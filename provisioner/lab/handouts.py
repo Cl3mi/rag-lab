@@ -24,7 +24,8 @@ _PAGE = """<!doctype html>
 _CARD = """<div class="card">{qr}<div><h2>RAG Lab · {name}</h2><dl>
 <dt>URL</dt><dd>{url}</dd><dt>Email</dt><dd>{email}</dd><dt>Password</dt><dd>{password}</dd>
 <dt>Start</dt><dd>Log in here, run "01 Index" once, then open "02 Chat"</dd>
-<dt>Chunks</dt><dd>{url}webhook/{name}/chunks</dd><dt>Results</dt><dd>{url}webhook/{name}/results</dd>
+<dt>Chunks</dt><dd>Open in browser → {url}webhook/{name}/chunks</dd>
+<dt>Results</dt><dd>Open in browser → {url}webhook/{name}/results</dd>
 </dl></div></div>"""
 
 

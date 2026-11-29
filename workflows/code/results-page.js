@@ -1,5 +1,6 @@
 // Results page: every evaluation run of this account, newest first, and the per-question
 // breakdown of the latest run.
+// @include clippy.js
 const escapeHtml = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const runs = $input.all().map((i) => i.json).filter((r) => r.label !== undefined)
   .sort((a, b) => String(b.run_at).localeCompare(String(a.run_at)));
@@ -10,7 +11,8 @@ table{border-collapse:collapse;margin:8px 0 24px} th,td{border:1px solid #ccc;pa
 th{background:#f3f3f3} .better{background:#dff3df} .worse{background:#fbe0e0} .legend{color:#555;font-size:14px}
 </style>`;
 const page = (body) => [{ json: { html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Evaluation results</title>${style}</head><body><h1>Evaluation results</h1>${body}</body></html>` } }];
-if (runs.length === 0) return page(`<p>No runs yet: run <b>04 Evaluate</b>, then reload this page.</p>`);
+if (runs.length === 0) return page(`<p>No runs yet: run <b>04 Evaluate</b>, then reload this page.</p>`
+  + clippy(`It looks like there are no runs yet. Run <b>04 Evaluate</b>, then reload this page.`));
 
 const METRICS = [["hit_rate", "Top-1 hit rate", 1], ["correctness", "Correctness", 1], ["faithfulness", "Faithfulness", 1], ["context_noise", "Context noise", -1]];
 const baseline = runs[runs.length - 1];
@@ -31,4 +33,12 @@ body += `<h2>Latest run: ${escapeHtml(latest.label)}</h2><table><tr><th>#</th><t
 for (const d of JSON.parse(latest.details || "[]")) {
   body += `<tr><td>${escapeHtml(d.id)}</td><td>${escapeHtml(d.question)}</td><td>${mark(d.hit)}</td><td>${mark(d.correct)}</td><td>${mark(d.faithful)}</td><td>${escapeHtml(d.answer)}</td><td>${escapeHtml(d.top_source ?? "–")}${d.top_score != null ? ` (${Number(d.top_score).toFixed(2)})` : ""}</td></tr>`;
 }
-return page(body + `</table>`);
+// Steer the next step: tune and compare on one run, then celebrate or diagnose the hit-rate move.
+const tip = runs.length === 1
+  ? `It looks like you have one run (<b>${escapeHtml(baseline.label)}</b>). Change a knob — <b>Score threshold</b> or <b>Strict prompt</b> in 02 — then re-run <b>04</b> and compare.`
+  : latest.hit_rate > baseline.hit_rate
+    ? `Nice — top-1 hit rate climbed from ${pct(baseline.hit_rate)} to ${pct(latest.hit_rate)} since your first run. Keep tuning!`
+    : latest.hit_rate < baseline.hit_rate
+      ? `It looks like top-1 hit rate slipped from ${pct(baseline.hit_rate)} to ${pct(latest.hit_rate)} since your first run. Try reverting that change, or adjust the <b>Score threshold</b>.`
+      : `You have <b>${runs.length} runs</b> to compare. Watch how each knob moves <b>faithfulness</b> and <b>context noise</b>.`;
+return page(body + `</table>` + clippy(tip));
