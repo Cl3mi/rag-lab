@@ -29,7 +29,7 @@ def boom(*a, **k):
 @pytest.fixture
 def ctx(tmp_path):
     settings = Settings.from_env({"LAB_HOST": "h", "LAB_OWNER_EMAIL": "o", "LAB_OWNER_PASSWORD": "Owner-1234",
-                                  "LITELLM_MASTER_KEY": "sk-m", "QDRANT_API_KEY": "qk",
+                                  "LITELLM_MASTER_KEY": "sk-m", "POSTGRES_PASSWORD": "pgpw",
                                   "LAB_EMBED_MODELS": "embed-a"})
     store = AccountStore.load(tmp_path / "a.json", "lab.local", random.Random(1))
     for acc in store.accounts():

@@ -33,6 +33,11 @@ class Account:
         return self.name
 
     @property
+    def table(self) -> str:
+        """The account's vector table (created by n8n's PGVector node on first insert)."""
+        return f"vec_{self.name}"
+
+    @property
     def display_name(self) -> tuple[str, str]:
         match = re.fullmatch(r"([a-z]+)(\d+)", self.name)
         return (match[1].capitalize(), match[2]) if match else ("Rag", "Check")

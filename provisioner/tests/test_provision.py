@@ -41,7 +41,7 @@ LOG = []
 def env(tmp_path):
     settings = Settings.from_env({
         "LAB_HOST": "h", "LAB_OWNER_EMAIL": "owner@lab.local", "LAB_OWNER_PASSWORD": "Owner-1234",
-        "LITELLM_MASTER_KEY": "sk-m", "QDRANT_API_KEY": "qk",
+        "LITELLM_MASTER_KEY": "sk-m", "POSTGRES_PASSWORD": "pgpw",
     })
     store = AccountStore.load(tmp_path / "accounts.json", "lab.local", random.Random(1))
     server, litellm, qdrant = FakeN8nServer(), FakeLiteLLM(), FakeQdrant()

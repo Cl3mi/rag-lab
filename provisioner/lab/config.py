@@ -3,6 +3,7 @@ import os
 import re
 from dataclasses import dataclass
 from typing import Mapping
+from urllib.parse import quote
 
 from .accounts import ALL_ACCOUNTS
 
@@ -21,10 +22,12 @@ class Settings:
     owner_email: str
     owner_password: str
     litellm_master_key: str
-    qdrant_api_key: str
+    pg_password: str
     n8n_url: str
     litellm_url: str
-    qdrant_url: str
+    pg_host: str
+    pg_database: str
+    pg_user: str
     ollama_url: str
     docling_url: str
     email_domain: str
@@ -35,6 +38,10 @@ class Settings:
     embed_models: tuple[str, ...]
     ollama_models: tuple[str, ...]
     public_host: str = ""
+
+    @property
+    def vector_dsn(self) -> str:
+        return f"postgresql://{self.pg_user}:{quote(self.pg_password, safe='')}@{self.pg_host}:5432/{self.pg_database}"
 
     @property
     def public_url(self) -> str:
@@ -70,10 +77,12 @@ class Settings:
             owner_email=owner_email,
             owner_password=owner_password,
             litellm_master_key=required("LITELLM_MASTER_KEY"),
-            qdrant_api_key=required("QDRANT_API_KEY"),
+            pg_password=required("POSTGRES_PASSWORD"),
             n8n_url=optional("LAB_N8N_URL", "http://n8n:5678"),
             litellm_url=optional("LAB_LITELLM_URL", "http://litellm:4000"),
-            qdrant_url=optional("LAB_QDRANT_URL", "http://qdrant:6333"),
+            pg_host=optional("LAB_PG_HOST", "postgres"),
+            pg_database=optional("LAB_PG_DATABASE", "n8n"),
+            pg_user=optional("LAB_PG_USER", "lab"),
             ollama_url=optional("LAB_OLLAMA_URL", "http://ollama:11434"),
             docling_url=optional("LAB_DOCLING_URL", "http://docling:5001"),
             email_domain=email_domain,
