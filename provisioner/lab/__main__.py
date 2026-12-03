@@ -73,7 +73,8 @@ def main(argv: list[str] | None = None) -> int:
     store = AccountStore.load(Path(settings.state_dir) / "accounts.json", settings.email_domain)
     n8n_factory = lambda: N8nClient(settings.n8n_url)
     litellm = LiteLLMClient(settings.litellm_url, settings.litellm_master_key)
-    vectordb = VectorDB(settings.vector_dsn)
+    vectordb = VectorDB(settings.vector_dsn, settings.admin_dsn, database=settings.vector_database,
+                        protect=(settings.pg_database, "litellm", "postgres"))
 
     if args.command == "handouts":
         path = Path(settings.state_dir) / "handouts.html"

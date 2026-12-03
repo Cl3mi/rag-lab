@@ -1,5 +1,6 @@
 """Brings n8n, LiteLLM and the vector database into the state the lab needs (spec §2.4)."""
 import json
+import secrets
 from typing import Callable
 
 from .accounts import Account, AccountStore
@@ -43,11 +44,14 @@ class Provisioner:
         owner = self._owner_session()
         users = {user["email"]: user for user in owner.list_users()}
         failed = []
+        self.vectordb.ensure_database()
+        self.vectordb.ensure_extension()
         for acc in self.store.provisioned():
             try:
                 session = self._ensure_user(owner, users.get(acc.email), acc)
                 self._ensure_key(acc)
                 self.store.save()  # a crash must never lose an issued key
+                self._ensure_vector_account(acc)
                 self._ensure_content(session, acc)
                 self.store.save()
                 self.log(f"{acc.name}: ok")
@@ -59,6 +63,8 @@ class Provisioner:
 
     def reset(self, names: list[str]) -> None:
         accounts = [self.store.get(name) for name in names]  # KeyError on unknown names before touching anything
+        self.vectordb.ensure_database()
+        self.vectordb.ensure_extension()
         owner = None  # opened lazily, once per call
         for acc in accounts:
             try:
@@ -76,6 +82,7 @@ class Provisioner:
             self._ensure_key(acc)  # before wiping, so the new credential gets a valid key
             self.store.save()
             self._wipe(session, acc)
+            self._ensure_vector_account(acc)  # the wipe drops the schema; recreate it before content needs it
             self._ensure_content(session, acc)
             self.log(f"{acc.name}: reset")
 
@@ -137,9 +144,19 @@ class Provisioner:
         self.litellm.delete_key_alias(acc.name)
         acc.litellm_key = self.litellm.generate_key(acc.name)
 
+    def _ensure_vector_account(self, acc: Account) -> None:
+        if not acc.pg_password:
+            acc.pg_password = secrets.token_hex(16)
+        self.vectordb.ensure_account(acc.schema, acc.pg_role, acc.pg_password)
+        self.store.save()  # a crash must never lose an issued password
+
     def _ensure_content(self, session, acc: Account) -> None:
-        self.vectordb.ensure_extension()
-        creds = {c["name"]: c["id"] for c in session.list_credentials()}
+        existing_creds = session.list_credentials()
+        creds = {c["name"]: c["id"] for c in existing_creds}
+        for c in existing_creds:
+            if c["name"] == CRED_VECTOR_DB and c.get("type") != "postgres":
+                self.log(f"!! {acc.name}: Vector DB credential is still the old type; its workflows are stale. "
+                         f"Run ./reset.sh {acc.name}")
         lab_ai = {"apiKey": acc.litellm_key, "url": f"{self.settings.litellm_url}/v1"}
         if CRED_LAB_AI in creds:
             # The stored key can't be read back from n8n, so always rewrite it (keeps the credential id).
@@ -147,8 +164,8 @@ class Provisioner:
         else:
             creds[CRED_LAB_AI] = session.create_credential(CRED_LAB_AI, "openAiApi", lab_ai)
         s = self.settings
-        vector_db = {"host": s.pg_host, "port": 5432, "database": s.pg_database, "user": s.pg_user,
-                     "password": s.pg_password, "ssl": "disable", "allowUnauthorizedCerts": False, "maxConnections": 10}
+        vector_db = {"host": s.pg_host, "port": 5432, "database": s.vector_database, "user": acc.pg_role,
+                     "password": acc.pg_password, "ssl": "disable", "allowUnauthorizedCerts": False, "maxConnections": 10}
         if CRED_VECTOR_DB in creds:
             session.update_credential(creds[CRED_VECTOR_DB], CRED_VECTOR_DB, "postgres", vector_db)
         else:
@@ -195,4 +212,4 @@ class Provisioner:
         project = session.personal_project_id()
         for table in session.list_data_tables(project):
             session.delete_data_table(project, table["id"])
-        self.vectordb.delete_collection(acc.table)
+        self.vectordb.delete_collection(acc.schema)

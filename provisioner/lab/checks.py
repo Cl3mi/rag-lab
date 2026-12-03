@@ -210,7 +210,7 @@ def _rag_state(acc, state: str, config: dict, n8n_factory, provisioner, vectordb
     run_ = driver.latest_run(session)
     if run_.get("label") not in (None, state):
         raise RuntimeError(f'latest saved run is "{run_.get("label")}", expected "{state}"')
-    return run_, vectordb.sources(acc.table)
+    return run_, vectordb.sources(acc.schema)
 
 
 def _same_files(expected: frozenset[str], found: set[str]) -> str:

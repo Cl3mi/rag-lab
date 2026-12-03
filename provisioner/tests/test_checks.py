@@ -238,8 +238,10 @@ def rag_check(ctx, runs=None, fail_state=None, pages=None):
     driver = FakeDriver(runs or good_runs(), fail_state)
     provisioner = Stub(reset=lambda names: events.append(("reset", tuple(names))))
     n8n = lambda: Stub(login=lambda email, password: events.append(("login", email)))
-    vectordb = Stub(sources=lambda coll: ALL_DOCS if driver.state == "naive"
-                  else ALL_DOCS - STALE_DOCS)
+    def sources(schema):
+        events.append(("sources", schema))
+        return ALL_DOCS if driver.state == "naive" else ALL_DOCS - STALE_DOCS
+    vectordb = Stub(sources=sources)
     pages = pages or {"/webhook/ragcheck/chunks": (200, "<h1>Chunk inspector</h1>"),
                       "/webhook/ragcheck/results": (200, "<h1>Evaluation results</h1>")}
     http_get = lambda url: pages[url.removeprefix(settings.n8n_url)]
@@ -264,6 +266,7 @@ def test_rag_check_resets_first_and_last(ctx):
     _, _, events, _ = rag_check(ctx)
     assert events[0] == ("reset", ("ragcheck",)) and events[-1] == ("reset", ("ragcheck",))
     assert ("login", "ragcheck@lab.local") in events
+    assert ("sources", "ragcheck") in events  # queried by schema, not by table
 
 
 def test_rag_check_fails_when_q05_hits_naive(ctx):

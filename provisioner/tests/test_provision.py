@@ -64,12 +64,12 @@ def test_setup_provisions_owner_users_keys_credentials_and_workflows(env):
     creds = creds_of(server, acc.email)
     assert creds[CRED_LAB_AI]["data"] == {"apiKey": acc.litellm_key, "url": "http://litellm:4000/v1"}
     assert creds[CRED_VECTOR_DB]["data"] == {
-        "host": "postgres", "port": 5432, "database": "n8n", "user": "lab", "password": "pgpw",
+        "host": "postgres", "port": 5432, "database": "vectors", "user": "vec_student03", "password": acc.pg_password,
         "ssl": "disable", "allowUnauthorizedCerts": False, "maxConnections": 10}
     assert litellm.keys[acc.litellm_key] == "student03"
     wf = next(w for w in server.workflows[acc.email].values() if w["name"] == "00 Connection test")
     assert wf["nodes"][0]["parameters"] == {"c": "student03", "a": "student03", "l": "http://litellm:4000",
-                                            "t": "vec_student03", "e": "embed-bge-m3"}
+                                            "t": "chunks", "e": "embed-bge-m3"}
     lab_ai_id = next(i for i, c in server.credentials[acc.email].items() if c["name"] == CRED_LAB_AI)
     assert wf["nodes"][0]["credentials"]["openAiApi"]["id"] == lab_ai_id
 
@@ -222,7 +222,7 @@ def test_reset_wipes_and_reprovisions_only_named_accounts(env):
     prov.reset(["student01"])
     assert sorted(w["name"] for w in server.workflows[s1].values()) == ALL_WORKFLOWS
     assert len(server.workflows[s2]) == len(ALL_WORKFLOWS) + 1
-    assert vectordb.deleted == ["vec_student01"]
+    assert vectordb.deleted == ["student01"]
 
 
 def test_reset_rejects_unknown_account(env):
@@ -297,7 +297,7 @@ def test_setup_updates_vector_db_credential_every_run(env):
     server.credentials[acc.email][vid]["data"]["password"] = "stale"
     prov.setup()
     assert cred_id(server, acc.email, CRED_VECTOR_DB) == vid
-    assert creds_of(server, acc.email)[CRED_VECTOR_DB]["data"]["password"] == "pgpw"
+    assert creds_of(server, acc.email)[CRED_VECTOR_DB]["data"]["password"] == acc.pg_password
 
 
 def test_setup_creates_table_links_chat_and_publishes_pages(env):
@@ -348,8 +348,35 @@ def test_reset_drops_and_recreates_the_table(env):
     assert new != old
 
 
-def test_setup_enables_the_extension_and_accounts_have_prefixed_tables(env):
+def test_setup_creates_role_passwords_once_and_ensures_accounts(env):
     prov, _, _, vectordb, store = env
     prov.setup()
-    assert vectordb.extension_ensured >= 1
-    assert store.get("student01").table == "vec_student01"
+    assert vectordb.database_ensured >= 1 and vectordb.extension_ensured >= 1
+    for acc in store.provisioned():
+        assert acc.pg_password
+        assert (acc.schema, acc.pg_role, acc.pg_password) in vectordb.accounts
+    first = store.get("student01").pg_password
+    prov.setup()
+    assert store.get("student01").pg_password == first
+    reloaded = AccountStore.load(store._path, "lab.local", random.Random(2))
+    assert reloaded.get("student01").pg_password == first
+
+
+def test_reset_recreates_the_vector_account_before_content(env):
+    prov, _, _, vectordb, store = env
+    prov.setup()
+    vectordb.accounts.clear()
+    prov.reset(["student01"])
+    acc = store.get("student01")
+    assert vectordb.deleted == ["student01"]
+    assert vectordb.accounts == [(acc.schema, acc.pg_role, acc.pg_password)]
+
+
+def test_setup_warns_about_stale_vector_db_credential_type(env):
+    prov, server, _, _, store = env
+    prov.setup()
+    acc = store.get("student01")
+    server.credentials[acc.email][cred_id(server, acc.email, CRED_VECTOR_DB)]["type"] = "qdrantApi"
+    LOG.clear()
+    prov.setup()
+    assert any(line.startswith("!!") and "./reset.sh student01" in line for line in LOG)

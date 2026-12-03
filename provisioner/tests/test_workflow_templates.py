@@ -14,7 +14,7 @@ if not GOLDEN.exists():  # inside the container, the golden set is mounted at /g
     GOLDEN = Path("/golden-set.yaml")
 
 VALUES = {"__LAB_AI_CRED_ID__": "c1", "__VECTOR_DB_CRED_ID__": "c2", "__COLLECTION__": "student03",
-          "__ACCOUNT__": "student03", "__LITELLM_URL__": "http://litellm:4000", "__TABLE__": "vec_student03",
+          "__ACCOUNT__": "student03", "__LITELLM_URL__": "http://litellm:4000", "__TABLE__": "chunks",
           "__EMBED_MODEL__": "embed-bge-m3", "__CHAT_MODEL__": "uni-gpt", "__DOCLING_URL__": "http://docling:5001",
           "__RUNS_TABLE_ID__": "t1", "__CHAT_WORKFLOW_ID__": "w2", "__GOLDEN_SET__": "[]"}
 
@@ -46,8 +46,8 @@ def test_index_always_on_nodes_are_enabled():
 def test_index_reads_all_documents_and_uses_the_account_collection():
     n = nodes("01 Index documents")
     assert "/lab/docs/*" in json.dumps(n["Read files"]["parameters"])
-    assert n["Store in pgvector"]["parameters"]["tableName"] == "vec_student03"
-    assert 'DROP TABLE IF EXISTS "vec_student03"' in n["Clear collection"]["parameters"]["query"]
+    assert n["Store in pgvector"]["parameters"]["tableName"] == "chunks"
+    assert 'DROP TABLE IF EXISTS "chunks"' in n["Clear collection"]["parameters"]["query"]
 
 
 def test_index_wiring_order():
@@ -82,7 +82,7 @@ def test_chat_uses_the_account_models_and_collection():
     assert "embed-bge-m3" in n["Embed question"]["parameters"]["jsonBody"]
     assert "uni-gpt" in n["LLM"]["parameters"]["jsonBody"]
     q = n["Search"]["parameters"]["query"]
-    assert '"vec_student03"' in q and "<=>" in q and "LIMIT 5" in q
+    assert '"chunks"' in q and "<=>" in q and "LIMIT 5" in q
 
 
 def test_chat_strict_prompt_keeps_the_other_fields():
@@ -117,7 +117,7 @@ def test_page_workflows_are_webhooks_without_sub_workflows(name, slug):
 
 def test_chunks_page_reads_the_account_collection():
     read = nodes("03 Chunk inspector")["Read chunks"]
-    assert '"vec_student03"' in read["parameters"]["query"]
+    assert '"chunks"' in read["parameters"]["query"]
     assert read["onError"] == "continueRegularOutput" and read["alwaysOutputData"] is True
 
 
