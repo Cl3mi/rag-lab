@@ -31,7 +31,6 @@ MODE="$(lab_env LAB_MODE)"; MODE="${MODE:-gpu}"
 [[ -n "$(lab_env N8N_ENCRYPTION_KEY)" ]] || set_env_value N8N_ENCRYPTION_KEY "$(openssl rand -hex 24)"
 [[ -n "$(lab_env POSTGRES_PASSWORD)" ]] || set_env_value POSTGRES_PASSWORD "$(openssl rand -hex 16)"
 [[ -n "$(lab_env LITELLM_MASTER_KEY)" ]] || set_env_value LITELLM_MASTER_KEY "sk-$(openssl rand -hex 24)"
-[[ -n "$(lab_env QDRANT_API_KEY)" ]] || set_env_value QDRANT_API_KEY "$(openssl rand -hex 24)"
 [[ -n "$(lab_env LAB_OWNER_PASSWORD)" ]] || set_env_value LAB_OWNER_PASSWORD "Lab-$(openssl rand -hex 6)-7"
 
 if [[ -z "$(lab_env LAB_HOST)" ]]; then

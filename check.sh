@@ -11,7 +11,7 @@ require_env
 MODE="$(lab_env LAB_MODE)"; MODE="${MODE:-gpu}"
 
 section "Containers"
-for svc in caddy postgres n8n litellm ollama qdrant docling labcheck; do
+for svc in caddy postgres n8n litellm ollama docling labcheck; do
   state="$(compose ps --format '{{.State}}' "$svc" 2>/dev/null)"
   [[ "$state" == "running" ]] && pass "$svc running" || fail "$svc not running" "state: ${state:-missing}. Try: ./setup.sh"
 done

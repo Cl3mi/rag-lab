@@ -129,7 +129,7 @@ Pick an address outside the router's DHCP range (see the router admin page).
 | Do the RAG workflows still work end to end? | `./check.sh --rag` |
 | Is everything OK? | `./check.sh` |
 | Rebuild the document corpus (only after changing `corpus/`) | `./corpus/build.sh` (needs the running stack) |
-| Look at the vector database | `http://<tower>:6333/dashboard` (API key: `QDRANT_API_KEY` in `.env`) |
+| Look at the vector database | Adminer at `http://localhost:8081` on the tower: system *PostgreSQL*, server `postgres`, user `lab`, password `POSTGRES_PASSWORD` from `.env`, database `n8n`, tables `vec_<account>` |
 
 `show-access.sh` options:
 
@@ -155,7 +155,7 @@ Every account gets six workflows (details: `docs/superpowers/specs/2026-11-24-ra
 | Workflow | What it is |
 |---|---|
 | 00 Connection test | Checks the account's credentials |
-| 01 Index documents | Reads `/lab/docs`, extracts, chunks, embeds into the account's Qdrant collection (cleared on every run) |
+| 01 Index documents | Reads `/lab/docs`, extracts, chunks, embeds into the account's vector table (`vec_<account>`, dropped on every run) |
 | 02 Chat | Chat with the documents; the answer lists its sources ("📎 Quellen") |
 | 03 Chunk inspector | Page `http://<tower>/webhook/<account>/chunks`: what is stored, boilerplate in red |
 | 04 Evaluate | Runs the 9 golden questions through 02 Chat and saves a labelled run |
@@ -220,8 +220,8 @@ top-1 metric.
 
 ## Known limitations
 
-- **Shared Qdrant key.** All accounts use one Qdrant API key, so a technically skilled student could delete another
-  student's index through an HTTP Request node. Fix: `./reset.sh <account>` for the affected account, then re-index.
+- **Shared Postgres credential.** All accounts use one database credential, so a technically skilled student could drop
+  another account's `vec_…` table. Accepted for a 90-minute lab; `./reset.sh <account>` repairs it.
 - **Ollama has no authentication.** A student could delete a model through an HTTP Request node.
   `./check.sh` shows it (missing model) and `./setup.sh` restores it.
 - **Docling without CUDA.** On the tower, `./check.sh` warns if Docling cannot use CUDA. It then runs on the CPU,
