@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { fixture, loadCode, runCode } from "./harness.mjs";
 
 const helpers = new Function(loadCode("boilerplate.js") + "\nreturn { boilerplateRanges, boilerplateChars, markBoilerplate, escapeHtml };")();
+const rows = (points) => points.map((p) => ({ content: p.payload.content, metadata: p.payload.metadata }));
 
 test("boilerplate patterns find all known furniture in the simple extractions", () => {
   const hb = fixture("Mitarbeiterhandbuch_2025.pdf.simple.txt");
@@ -33,7 +34,7 @@ test("chunk inspector groups chunks per document and highlights furniture", asyn
     { id: 1, payload: { content: "Seite 1 von 3\nHome-Office", metadata: { source: "Mitarbeiterhandbuch_2025.pdf", loc: { lines: { from: 1 } } } } },
     { id: 2, payload: { content: "Passwörter <b>", metadata: { source: "IT-Leitfaden_2025.pdf" } } },
   ];
-  const [out] = await runCode("chunks-page.js", [{ result: { points } }]);
+  const [out] = await runCode("chunks-page.js", rows(points));
   assert.match(out.html, /<h2[^>]*>IT-Leitfaden_2025\.pdf/);
   assert.match(out.html, /<mark>Seite 1 von 3<\/mark>/);
   assert.match(out.html, /Passwörter &lt;b&gt;/);
@@ -47,28 +48,28 @@ test("chunk inspector: per-document counts (singular/plural) and boilerplate sha
     { id: 2, payload: { content: "bbbb", metadata: meta("A.pdf", 5) } },
     { id: 3, payload: { content: "Seite 1 von 3" + "xxxxxxxxxxxxx", metadata: meta("B.pdf", 1) } },
   ];
-  const [out] = await runCode("chunks-page.js", [{ result: { points } }]);
+  const [out] = await runCode("chunks-page.js", rows(points));
   assert.match(out.html, /<h2[^>]*>A\.pdf <small>2 chunks · 0 % boilerplate<\/small>/);
   assert.match(out.html, /<h2[^>]*>B\.pdf <small>1 chunk · 50 % boilerplate<\/small>/);
   assert.match(out.html, /3 chunks in 2 documents/);
-  const [one] = await runCode("chunks-page.js", [{ result: { points: points.slice(2) } }]);
+  const [one] = await runCode("chunks-page.js", rows(points.slice(2)));
   assert.match(one.html, /1 chunk in 1 document ·/);
 });
 
 test("chunk inspector empty state", async () => {
-  const [out] = await runCode("chunks-page.js", [{ status: { error: "Not found: Collection `x` doesn't exist!" } }]);
+  const [out] = await runCode("chunks-page.js", [{ error: 'relation "vec_x" does not exist' }]);
   assert.match(out.html, /No chunks yet/);
 });
 
-test("retrieved chunks: no hits give one empty item so the chat still answers", async () => {
-  assert.deepEqual(await runCode("retrieved-chunks.js", [{ result: [] }]), [{}]);
+test("retrieved chunks: no rows (empty or missing table) give one empty item so the chat still answers", async () => {
   assert.deepEqual(await runCode("retrieved-chunks.js", [{}]), [{}]);
+  assert.deepEqual(await runCode("retrieved-chunks.js", [{ error: 'relation "vec_x" does not exist' }]), [{}]);
 });
 
-test("retrieved chunks: one item per hit", async () => {
-  const out = await runCode("retrieved-chunks.js", [{ result: [
-    { id: "a", score: 0.71, payload: { content: "T1", metadata: { source: "A.pdf" } } },
-    { id: "b", score: 0.42, payload: { content: "T2", metadata: { source: "B.pdf" } } }] }]);
+test("retrieved chunks: one item per row", async () => {
+  const out = await runCode("retrieved-chunks.js", [
+    { content: "T1", metadata: { source: "A.pdf" }, score: 0.71 },
+    { content: "T2", metadata: { source: "B.pdf" }, score: "0.42" }]);
   assert.deepEqual(out, [{ source: "A.pdf", score: 0.71, text: "T1" }, { source: "B.pdf", score: 0.42, text: "T2" }]);
 });
 
@@ -76,20 +77,20 @@ test("retrieved chunks: one item per hit", async () => {
 
 test("clippy appears on the chunk inspector with a paperclip and context tips", async () => {
   // empty collection -> steer to indexing
-  const [empty] = await runCode("chunks-page.js", [{ status: { error: "Not found" } }]);
+  const [empty] = await runCode("chunks-page.js", [{ error: 'relation "vec_x" does not exist' }]);
   assert.match(empty.html, /class="clippy"/);
   assert.match(empty.html, /class="clippy-pin"/);          // the SVG paperclip mascot
   assert.match(empty.html, /haven't indexed yet.*01 Index documents/s);
 
   // clean index -> steer to Evaluate
   const clean = [{ id: 1, payload: { content: "Home-Office bis zu 3 Tage.", metadata: { source: "A.pdf", loc: { lines: { from: 1 } } } } }];
-  const [ok] = await runCode("chunks-page.js", [{ result: { points: clean } }]);
+  const [ok] = await runCode("chunks-page.js", rows(clean));
   assert.match(ok.html, /indexed <b>1 chunks<\/b> across <b>1 documents<\/b>/);
   assert.match(ok.html, /04 Evaluate/);
 
   // a document heavy in boilerplate -> steer to Remove boilerplate
   const noisy = [{ id: 1, payload: { content: "Seite 1 von 3" + "x".repeat(6), metadata: { source: "Noisy.pdf", loc: { lines: { from: 1 } } } } }];
-  const [bad] = await runCode("chunks-page.js", [{ result: { points: noisy } }]);
+  const [bad] = await runCode("chunks-page.js", rows(noisy));
   assert.match(bad.html, /<b>Noisy\.pdf<\/b> is \d+% boilerplate/);
   assert.match(bad.html, /Remove boilerplate/);
 });

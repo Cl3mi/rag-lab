@@ -2,8 +2,9 @@
 // chunk. Known boilerplate is highlighted, because it ends up in the context of every answer.
 // @include boilerplate.js
 // @include clippy.js
-const response = $input.first().json;
-const points = response.result?.points ?? [];
+// One item per stored chunk ({content, metadata}); a missing table arrives as one error item and means "no chunks".
+const points = $input.all().map((i) => i.json).filter((r) => r.content !== undefined)
+  .map((r) => ({ payload: { content: r.content, metadata: r.metadata } }));
 const style = `<style>
 body{font-family:system-ui,sans-serif;margin:24px;max-width:1100px;color:#222}
 h1{margin:0 0 4px} .meta{color:#666;margin-bottom:24px}
