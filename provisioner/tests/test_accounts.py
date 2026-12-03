@@ -54,3 +54,23 @@ def test_provisioned_adds_the_hidden_check_account():
     assert len(store.accounts()) == 10
     assert store.get("ragcheck").email == "ragcheck@lab.local"
     assert store.get("ragcheck").display_name == ("Rag", "Check")
+
+
+def test_vector_role_schema_and_table_names():
+    acc = AccountStore({}, "lab.local", random.Random(1)).get("student01")
+    assert (acc.pg_role, acc.schema, acc.table) == ("vec_student01", "student01", "chunks")
+    assert acc.pg_password is None
+
+
+def test_pg_password_round_trips_and_old_files_still_load(tmp_path):
+    path = tmp_path / "accounts.json"
+    store = AccountStore.load(path, "lab.local", random.Random(1))
+    store.get("student02").pg_password = "secret"
+    store.save()
+    assert AccountStore.load(path, "lab.local", random.Random(2)).get("student02").pg_password == "secret"
+
+    data = json.loads(path.read_text())
+    for entry in data.values():
+        entry.pop("pg_password")
+    path.write_text(json.dumps(data))
+    assert AccountStore.load(path, "lab.local", random.Random(3)).get("student02").pg_password is None

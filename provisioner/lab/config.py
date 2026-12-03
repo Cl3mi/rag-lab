@@ -38,10 +38,20 @@ class Settings:
     embed_models: tuple[str, ...]
     ollama_models: tuple[str, ...]
     public_host: str = ""
+    vector_database: str = "vectors"
+
+    def _dsn(self, database: str) -> str:
+        return f"postgresql://{self.pg_user}:{quote(self.pg_password, safe='')}@{self.pg_host}:5432/{database}"
 
     @property
     def vector_dsn(self) -> str:
-        return f"postgresql://{self.pg_user}:{quote(self.pg_password, safe='')}@{self.pg_host}:5432/{self.pg_database}"
+        """Superuser connection to the separate vectors database."""
+        return self._dsn(self.vector_database)
+
+    @property
+    def admin_dsn(self) -> str:
+        """Superuser connection to the admin database (roles, CREATE DATABASE)."""
+        return self._dsn(self.pg_database)
 
     @property
     def public_url(self) -> str:
@@ -93,4 +103,5 @@ class Settings:
             embed_models=_split(optional("LAB_EMBED_MODELS", "embed-bge-m3,embed-nomic")),
             ollama_models=_split(optional("LAB_OLLAMA_MODELS", "bge-m3,nomic-embed-text")),
             public_host=optional("PUBLIC_HOST", ""),
+            vector_database=optional("LAB_VECTOR_DB", "vectors"),
         )
