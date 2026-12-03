@@ -20,26 +20,17 @@
     },
     {
       "name": "Read chunks",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.5,
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
       "parameters": {
-        "method": "POST",
-        "url": "__QDRANT_URL__/collections/__COLLECTION__/points/scroll",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "qdrantApi",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ { limit: 10000, with_payload: true, with_vector: false } }}",
-        "options": {
-          "response": {
-            "response": {
-              "neverError": true
-            }
-          }
-        }
+        "operation": "executeQuery",
+        "query": "SELECT text AS content, metadata FROM \"__TABLE__\"",
+        "options": {}
       },
       "credentials": {
-        "qdrantApi": {
+        "postgres": {
           "id": "__VECTOR_DB_CRED_ID__",
           "name": "Vector DB"
         }
@@ -98,7 +89,7 @@
         -460
       ],
       "parameters": {
-        "content": "## 🧩 03 Chunk inspector (__ACCOUNT__)\nShows what 01 Index documents really stored in Qdrant (collection `__COLLECTION__`): every document with its chunks, chunk counts and the share of known boilerplate (header, footer, page numbers), highlighted in red.\n\nThis workflow is published: open **[/webhook/__ACCOUNT__/chunks](/webhook/__ACCOUNT__/chunks)** in the browser. The page reflects the **last run of 01 Index documents**: index again, then reload.\n\nFix to look at: **Remove boilerplate** (01) should bring the boilerplate share of the PDFs close to 0 %.",
+        "content": "## 🧩 03 Chunk inspector (__ACCOUNT__)\nShows what 01 Index documents really stored in the vector database (table `__TABLE__`): every document with its chunks, chunk counts and the share of known boilerplate (header, footer, page numbers), highlighted in red.\n\nThis workflow is published: open **[/webhook/__ACCOUNT__/chunks](/webhook/__ACCOUNT__/chunks)** in the browser. The page reflects the **last run of 01 Index documents**: index again, then reload.\n\nFix to look at: **Remove boilerplate** (01) should bring the boilerplate share of the PDFs close to 0 %.",
         "width": 520,
         "height": 260
       }

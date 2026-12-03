@@ -102,7 +102,7 @@
         -180
       ],
       "parameters": {
-        "content": "### 🔗 Links\n[Chunk inspector](/webhook/__ACCOUNT__/chunks) – what is stored in Qdrant\n\n[Open the evaluation results](/webhook/__ACCOUNT__/results) – this page",
+        "content": "### 🔗 Links\n[Chunk inspector](/webhook/__ACCOUNT__/chunks) – what is stored in the vector database\n\n[Open the evaluation results](/webhook/__ACCOUNT__/results) – this page",
         "width": 520,
         "height": 140
       }

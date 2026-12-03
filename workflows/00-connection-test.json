@@ -44,16 +44,15 @@
     {
       "id": "c0a1e3f0-0000-4000-8000-000000000004",
       "name": "Vector DB",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
       "position": [260, 160],
       "parameters": {
-        "url": "__QDRANT_URL__/collections",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "qdrantApi",
+        "operation": "executeQuery",
+        "query": "SELECT extversion FROM pg_extension WHERE extname = 'vector'",
         "options": {}
       },
-      "credentials": { "qdrantApi": { "id": "__VECTOR_DB_CRED_ID__", "name": "Vector DB" } }
+      "credentials": { "postgres": { "id": "__VECTOR_DB_CRED_ID__", "name": "Vector DB" } }
     },
     {
       "id": "c0a1e3f0-0000-4000-8000-000000000005",

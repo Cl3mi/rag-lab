@@ -46,8 +46,8 @@ def test_index_always_on_nodes_are_enabled():
 def test_index_reads_all_documents_and_uses_the_account_collection():
     n = nodes("01 Index documents")
     assert "/lab/docs/*" in json.dumps(n["Read files"]["parameters"])
-    assert "student03" in json.dumps(n["Store in Qdrant"]["parameters"])
-    assert "student03" in json.dumps(n["Clear collection"]["parameters"])
+    assert n["Store in pgvector"]["parameters"]["tableName"] == "vec_student03"
+    assert 'DROP TABLE IF EXISTS "vec_student03"' in n["Clear collection"]["parameters"]["query"]
 
 
 def test_index_wiring_order():
@@ -81,8 +81,8 @@ def test_chat_uses_the_account_models_and_collection():
     n = nodes("02 Chat")
     assert "embed-bge-m3" in n["Embed question"]["parameters"]["jsonBody"]
     assert "uni-gpt" in n["LLM"]["parameters"]["jsonBody"]
-    assert "student03" in n["Search"]["parameters"]["url"]
-    assert "limit: 5" in n["Search"]["parameters"]["jsonBody"]
+    q = n["Search"]["parameters"]["query"]
+    assert '"vec_student03"' in q and "<=>" in q and "LIMIT 5" in q
 
 
 def test_chat_strict_prompt_keeps_the_other_fields():
@@ -117,8 +117,8 @@ def test_page_workflows_are_webhooks_without_sub_workflows(name, slug):
 
 def test_chunks_page_reads_the_account_collection():
     read = nodes("03 Chunk inspector")["Read chunks"]
-    assert "collections/student03/points/scroll" in read["parameters"]["url"]
-    assert read["parameters"]["options"]["response"]["response"]["neverError"] is True
+    assert '"vec_student03"' in read["parameters"]["query"]
+    assert read["onError"] == "continueRegularOutput" and read["alwaysOutputData"] is True
 
 
 def test_results_page_reads_the_runs_table_and_survives_an_empty_table():
@@ -221,8 +221,8 @@ def test_index_has_the_vector_store_sub_connections():
     conns = workflows()["01 Index documents"]["connections"]
     kinds = {kind for out in conns.values() for kind in out}
     assert {"ai_embedding", "ai_document", "ai_textSplitter"} <= kinds
-    assert conns["Embeddings"]["ai_embedding"][0][0]["node"] == "Store in Qdrant"
-    assert conns["Data loader"]["ai_document"][0][0]["node"] == "Store in Qdrant"
+    assert conns["Embeddings"]["ai_embedding"][0][0]["node"] == "Store in pgvector"
+    assert conns["Data loader"]["ai_document"][0][0]["node"] == "Store in pgvector"
     assert conns["Text splitter"]["ai_textSplitter"][0][0]["node"] == "Data loader"
 
 
@@ -234,8 +234,18 @@ def test_score_threshold_note_matches_the_filter_value():
 
 
 def test_chat_search_does_not_error_on_a_missing_collection():
-    opts = nodes("02 Chat")["Search"]["parameters"]["options"]
-    assert opts["response"]["response"]["neverError"] is True
+    search = nodes("02 Chat")["Search"]
+    assert search["onError"] == "continueRegularOutput" and search["alwaysOutputData"] is True
+
+
+def test_no_workflow_mentions_qdrant():
+    for name, wf in workflows().items():
+        assert "qdrant" not in json.dumps(wf).lower(), name
+
+
+def test_chat_search_passes_the_embedding_as_a_single_array_element():
+    repl = nodes("02 Chat")["Search"]["parameters"]["options"]["queryReplacement"]
+    assert repl.startswith("={{ [") and "JSON.stringify" in repl
 
 
 def overlaps(note, node):
