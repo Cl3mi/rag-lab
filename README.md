@@ -32,7 +32,7 @@ nano litellm/config.yaml      # see "Uni API setup"
   workflow here fails at the first credential node and n8n redacts the output ("credential you don't have access to").
   **To demo or test the lab, log in with a student or tutor account** (e.g. `tutor01`), where everything is visible.
 - **Students** log in at the tower address with the **email** on their card (`studentXX@lab.local`), not a username.
-  First step on any account: run **01 Index** once, then open **02 Chat** (02 needs the collection 01 builds).
+  First step on any account: run **01 Index** once, then open **02 Chat** (02 needs the table 01 builds).
 
 In `gpu` mode the first `./setup.sh` creates `.env`, fills in all secrets and `LAB_HOST`, and then stops with an error
 because `UNI_API_BASE` / `UNI_API_KEY` / `UNI_CLIENT_ID` are empty (starts nothing). That is expected:
@@ -129,7 +129,7 @@ Pick an address outside the router's DHCP range (see the router admin page).
 | Do the RAG workflows still work end to end? | `./check.sh --rag` |
 | Is everything OK? | `./check.sh` |
 | Rebuild the document corpus (only after changing `corpus/`) | `./corpus/build.sh` (needs the running stack) |
-| Look at the vector database | Adminer at `http://localhost:8081` on the tower: system *PostgreSQL*, server `postgres`, user `lab`, password `POSTGRES_PASSWORD` from `.env`, database `n8n`, tables `vec_<account>` |
+| Look at the vector database | Adminer at `http://localhost:8081` on the tower: system *PostgreSQL*, server `postgres`, user `lab`, password `POSTGRES_PASSWORD` from `.env`, database `vectors`, one schema per account (`<account>.chunks`) |
 
 `show-access.sh` options:
 
@@ -155,7 +155,7 @@ Every account gets six workflows (details: `docs/superpowers/specs/2026-11-24-ra
 | Workflow | What it is |
 |---|---|
 | 00 Connection test | Checks the account's credentials |
-| 01 Index documents | Reads `/lab/docs`, extracts, chunks, embeds into the account's vector table (`vec_<account>`, dropped on every run) |
+| 01 Index documents | Reads `/lab/docs`, extracts, chunks, embeds into the account's vector table (`<account>.chunks`, dropped on every run) |
 | 02 Chat | Chat with the documents; the answer lists its sources ("📎 Quellen") |
 | 03 Chunk inspector | Page `http://<tower>/webhook/<account>/chunks`: what is stored, boilerplate in red |
 | 04 Evaluate | Runs the 9 golden questions through 02 Chat and saves a labelled run |
@@ -220,8 +220,12 @@ top-1 metric.
 
 ## Known limitations
 
-- **Shared Postgres credential.** All accounts use one database credential, so a technically skilled student could drop
-  another account's `vec_…` table. Accepted for a 90-minute lab; `./reset.sh <account>` repairs it.
+- **Vector database access.** Each account has its own database role (`vec_<account>`) and schema in a separate
+  `vectors` database. A student can edit the SQL in the Postgres nodes, but only reaches their own schema: not n8n's or
+  LiteLLM's databases, not other accounts' tables, and no shell access via `COPY … PROGRAM`. `./reset.sh <account>`
+  recreates the role, schema and credential.
+- **Upgrading an existing lab.** Workflows created before the Qdrant → pgvector change are not migrated by `./setup.sh`
+  (it only warns with a `!!` line). Run `./reset.sh --all` once; this wipes all accounts' workflows and data.
 - **Ollama has no authentication.** A student could delete a model through an HTTP Request node.
   `./check.sh` shows it (missing model) and `./setup.sh` restores it.
 - **Docling without CUDA.** On the tower, `./check.sh` warns if Docling cannot use CUDA. It then runs on the CPU,
