@@ -12,7 +12,11 @@ services:
     depends_on: [n8n, labcheck]
 
   postgres:
-    image: postgres:${POSTGRES_VERSION}
+    build:
+      context: ./postgres
+      args:
+        POSTGRES_VERSION: ${POSTGRES_VERSION}
+    image: rag-lab-postgres:${POSTGRES_VERSION}
     restart: unless-stopped
     environment:
       POSTGRES_USER: lab
