@@ -1,4 +1,4 @@
-"""In-memory stand-ins for the n8n, LiteLLM and Qdrant clients."""
+"""In-memory stand-ins for the n8n, LiteLLM and vector database clients."""
 import itertools
 
 from lab.litellm import LiteLLMError
@@ -154,9 +154,13 @@ class FakeLiteLLM:
             del self.keys[key]
 
 
-class FakeQdrant:
+class FakeVectorDB:
     def __init__(self):
         self.deleted = []
+        self.extension_ensured = 0
+
+    def ensure_extension(self):
+        self.extension_ensured += 1
 
     def delete_collection(self, name):
         self.deleted.append(name)

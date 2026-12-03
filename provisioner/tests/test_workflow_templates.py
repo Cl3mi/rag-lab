@@ -14,7 +14,7 @@ if not GOLDEN.exists():  # inside the container, the golden set is mounted at /g
     GOLDEN = Path("/golden-set.yaml")
 
 VALUES = {"__LAB_AI_CRED_ID__": "c1", "__VECTOR_DB_CRED_ID__": "c2", "__COLLECTION__": "student03",
-          "__ACCOUNT__": "student03", "__LITELLM_URL__": "http://litellm:4000", "__QDRANT_URL__": "http://qdrant:6333",
+          "__ACCOUNT__": "student03", "__LITELLM_URL__": "http://litellm:4000", "__TABLE__": "vec_student03",
           "__EMBED_MODEL__": "embed-bge-m3", "__CHAT_MODEL__": "uni-gpt", "__DOCLING_URL__": "http://docling:5001",
           "__RUNS_TABLE_ID__": "t1", "__CHAT_WORKFLOW_ID__": "w2", "__GOLDEN_SET__": "[]"}
 

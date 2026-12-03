@@ -15,7 +15,7 @@ from .litellm import LiteLLMClient
 from .n8n import N8nClient, N8nError
 from . import rag
 from .provision import ProvisionError, Provisioner
-from .qdrant import QdrantClient
+from .vectordb import VectorDB
 from .templates import load_code, load_golden_set, load_templates
 
 
@@ -73,7 +73,7 @@ def main(argv: list[str] | None = None) -> int:
     store = AccountStore.load(Path(settings.state_dir) / "accounts.json", settings.email_domain)
     n8n_factory = lambda: N8nClient(settings.n8n_url)
     litellm = LiteLLMClient(settings.litellm_url, settings.litellm_master_key)
-    qdrant = QdrantClient(settings.qdrant_url, settings.qdrant_api_key)
+    vectordb = VectorDB(settings.vector_dsn)
 
     if args.command == "handouts":
         path = Path(settings.state_dir) / "handouts.html"
@@ -83,19 +83,19 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     workflows_dir = Path(settings.workflows_dir)
-    make_provisioner = lambda: Provisioner(settings, store, n8n_factory, litellm, qdrant,
+    make_provisioner = lambda: Provisioner(settings, store, n8n_factory, litellm, vectordb,
                                            load_templates(workflows_dir), code=load_code(workflows_dir),
                                            golden_set=load_golden_set(Path(settings.golden_set)))
 
     if args.command == "check" and args.rag:
         log = lambda message: print(message, flush=True)
-        results, summary = run_rag_check(settings, store, n8n_factory, make_provisioner(), qdrant, _http_get, log=log)
+        results, summary = run_rag_check(settings, store, n8n_factory, make_provisioner(), vectordb, _http_get, log=log)
         print(f"\n{summary}\n")
         print(format_results(results))
         return 0 if all(r.ok for r in results) else 1
 
     if args.command == "check":
-        results = run_checks(settings, store, n8n_factory, litellm, qdrant, _http_get)
+        results = run_checks(settings, store, n8n_factory, litellm, vectordb, _http_get)
         if args.load:
             results += run_load(settings, store, litellm)
         print(format_results(results))

@@ -42,9 +42,9 @@ def good_services():
                        list_credentials=ok([{"name": "Lab AI"}, {"name": "Vector DB"}]))
     litellm = Stub(is_ready=ok(), chat_models=ok(["gpt-x"]), embed=ok([0.1, 0.2]),
                     embed_base64=ok(base64.b64encode(bytes(8)).decode()), chat=ok("pong"))
-    qdrant = Stub(is_ready=ok())
+    vectordb = Stub(is_ready=ok())
     http_get = lambda url: (200, '{"models":[{"name":"bge-m3:latest"},{"name":"nomic-embed-text:latest"}]}')
-    return n8n, litellm, qdrant, http_get
+    return n8n, litellm, vectordb, http_get
 
 
 def test_all_green(ctx):
@@ -57,10 +57,10 @@ def test_all_green(ctx):
 
 def test_missing_ollama_model_and_failed_login_are_reported(ctx):
     settings, store = ctx
-    n8n, litellm, qdrant, _ = good_services()
+    n8n, litellm, vectordb, _ = good_services()
     http_get = lambda url: (200, '{"models":[{"name":"bge-m3:latest"}]}')
     calls = iter([Stub(is_ready=ok())] + [Stub(login=boom)] * 10)
-    results = run_checks(settings, store, lambda: next(calls), litellm, qdrant, http_get)
+    results = run_checks(settings, store, lambda: next(calls), litellm, vectordb, http_get)
     failed = {r.name: r.detail for r in results if not r.ok}
     assert "nomic-embed-text" in failed["ollama models"]
     assert "down" in failed["account student01"]
@@ -68,9 +68,9 @@ def test_missing_ollama_model_and_failed_login_are_reported(ctx):
 
 def _base64_result(ctx, value):
     settings, store = ctx
-    n8n, litellm, qdrant, http_get = good_services()
+    n8n, litellm, vectordb, http_get = good_services()
     litellm.embed_base64 = ok(value)
-    results = run_checks(settings, store, n8n, litellm, qdrant, http_get)
+    results = run_checks(settings, store, n8n, litellm, vectordb, http_get)
     return next(r for r in results if r.name == "embedding embed-a (base64, as n8n requests it)")
 
 
@@ -90,19 +90,19 @@ def test_base64_embedding_check_fails_on_wrong_length(ctx):
 
 def test_no_chat_model_configured_fails(ctx):
     settings, store = ctx
-    n8n, litellm, qdrant, http_get = good_services()
+    n8n, litellm, vectordb, http_get = good_services()
     litellm.chat_models = ok([])
-    results = run_checks(settings, store, n8n, litellm, qdrant, http_get)
+    results = run_checks(settings, store, n8n, litellm, vectordb, http_get)
     assert not next(r for r in results if r.name.startswith("chat ")).ok
 
 
 def test_every_chat_model_gets_its_own_result(ctx):
     settings, store = ctx
-    n8n, litellm, qdrant, http_get = good_services()
+    n8n, litellm, vectordb, http_get = good_services()
     litellm.chat_models = ok(["gpt-x", "gpt-y"])
     answered = []
     litellm.chat = lambda key, model, prompt: answered.append(model) or "ok"
-    results = run_checks(settings, store, n8n, litellm, qdrant, http_get)
+    results = run_checks(settings, store, n8n, litellm, vectordb, http_get)
     names = [r.name for r in results]
     assert "chat gpt-x via uni API" in names and "chat gpt-y via uni API" in names
     assert answered[:2] == ["gpt-x", "gpt-y"]
@@ -110,14 +110,14 @@ def test_every_chat_model_gets_its_own_result(ctx):
 
 def test_one_failing_chat_model_does_not_hide_the_others(ctx):
     settings, store = ctx
-    n8n, litellm, qdrant, http_get = good_services()
+    n8n, litellm, vectordb, http_get = good_services()
     litellm.chat_models = ok(["gpt-x", "gpt-y"])
     def chat(key, model, prompt):
         if model == "gpt-x":
             raise RuntimeError("down")
         return "ok"
     litellm.chat = chat
-    by_name = {r.name: r for r in run_checks(settings, store, n8n, litellm, qdrant, http_get)}
+    by_name = {r.name: r for r in run_checks(settings, store, n8n, litellm, vectordb, http_get)}
     assert not by_name["chat gpt-x via uni API"].ok and by_name["chat gpt-y via uni API"].ok
 
 
@@ -166,9 +166,9 @@ def test_run_load_reports_one_failed_embed(ctx):
 
 def test_ollama_models_match_tags(ctx):
     settings, store = ctx
-    n8n, litellm, qdrant, _ = good_services()
+    n8n, litellm, vectordb, _ = good_services()
     http_get = lambda url: (200, '{"models":[{"name":"bge-m3:567m"},{"name":"nomic-embed-text:latest"}]}')
-    results = run_checks(settings, store, n8n, litellm, qdrant, http_get)
+    results = run_checks(settings, store, n8n, litellm, vectordb, http_get)
     # "bge-m3" is installed only as bge-m3:567m, which is not the default tag, so it counts as missing
     failed = {r.name: r.detail for r in results if not r.ok}
     assert "bge-m3" in failed["ollama models"] and "nomic" not in failed["ollama models"]
@@ -238,12 +238,12 @@ def rag_check(ctx, runs=None, fail_state=None, pages=None):
     driver = FakeDriver(runs or good_runs(), fail_state)
     provisioner = Stub(reset=lambda names: events.append(("reset", tuple(names))))
     n8n = lambda: Stub(login=lambda email, password: events.append(("login", email)))
-    qdrant = Stub(sources=lambda coll: ALL_DOCS if driver.state == "naive"
+    vectordb = Stub(sources=lambda coll: ALL_DOCS if driver.state == "naive"
                   else ALL_DOCS - STALE_DOCS)
     pages = pages or {"/webhook/ragcheck/chunks": (200, "<h1>Chunk inspector</h1>"),
                       "/webhook/ragcheck/results": (200, "<h1>Evaluation results</h1>")}
     http_get = lambda url: pages[url.removeprefix(settings.n8n_url)]
-    results, summary = run_rag_check(settings, store, n8n, provisioner, qdrant, http_get, driver=driver)
+    results, summary = run_rag_check(settings, store, n8n, provisioner, vectordb, http_get, driver=driver)
     return results, summary, events, driver
 
 

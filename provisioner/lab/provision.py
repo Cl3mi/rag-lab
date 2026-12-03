@@ -1,4 +1,4 @@
-"""Brings n8n, LiteLLM and Qdrant into the state the lab needs (spec §2.4)."""
+"""Brings n8n, LiteLLM and the vector database into the state the lab needs (spec §2.4)."""
 import json
 from typing import Callable
 
@@ -23,14 +23,14 @@ class ProvisionError(RuntimeError):
 
 
 class Provisioner:
-    def __init__(self, settings: Settings, store: AccountStore, n8n_factory: Callable, litellm, qdrant,
+    def __init__(self, settings: Settings, store: AccountStore, n8n_factory: Callable, litellm, vectordb,
                  templates: list[tuple[str, str]], code: dict[str, str] | None = None,
                  golden_set: list[dict] | None = None, log: Callable[[str], None] = print):
         self.settings = settings
         self.store = store
         self.n8n_factory = n8n_factory
         self.litellm = litellm
-        self.qdrant = qdrant
+        self.vectordb = vectordb
         self.templates = templates
         self.code = code or {}
         self.golden_set = golden_set or []
@@ -138,6 +138,7 @@ class Provisioner:
         acc.litellm_key = self.litellm.generate_key(acc.name)
 
     def _ensure_content(self, session, acc: Account) -> None:
+        self.vectordb.ensure_extension()
         creds = {c["name"]: c["id"] for c in session.list_credentials()}
         lab_ai = {"apiKey": acc.litellm_key, "url": f"{self.settings.litellm_url}/v1"}
         if CRED_LAB_AI in creds:
@@ -145,11 +146,13 @@ class Provisioner:
             session.update_credential(creds[CRED_LAB_AI], CRED_LAB_AI, "openAiApi", lab_ai)
         else:
             creds[CRED_LAB_AI] = session.create_credential(CRED_LAB_AI, "openAiApi", lab_ai)
-        vector_db = {"qdrantUrl": self.settings.qdrant_url, "apiKey": self.settings.qdrant_api_key}
+        s = self.settings
+        vector_db = {"host": s.pg_host, "port": 5432, "database": s.pg_database, "user": s.pg_user,
+                     "password": s.pg_password, "ssl": "disable", "allowUnauthorizedCerts": False, "maxConnections": 10}
         if CRED_VECTOR_DB in creds:
-            session.update_credential(creds[CRED_VECTOR_DB], CRED_VECTOR_DB, "qdrantApi", vector_db)
+            session.update_credential(creds[CRED_VECTOR_DB], CRED_VECTOR_DB, "postgres", vector_db)
         else:
-            creds[CRED_VECTOR_DB] = session.create_credential(CRED_VECTOR_DB, "qdrantApi", vector_db)
+            creds[CRED_VECTOR_DB] = session.create_credential(CRED_VECTOR_DB, "postgres", vector_db)
 
         project = session.personal_project_id()
         tables = {t["name"]: t["id"] for t in session.list_data_tables(project)}
@@ -161,7 +164,7 @@ class Provisioner:
             "__COLLECTION__": acc.collection,
             "__ACCOUNT__": acc.name,
             "__LITELLM_URL__": self.settings.litellm_url,
-            "__QDRANT_URL__": self.settings.qdrant_url,
+            "__TABLE__": acc.table,
             "__EMBED_MODEL__": self.settings.embed_models[0],
             "__CHAT_MODEL__": self.settings.chat_model,
             "__DOCLING_URL__": self.settings.docling_url,
@@ -192,4 +195,4 @@ class Provisioner:
         project = session.personal_project_id()
         for table in session.list_data_tables(project):
             session.delete_data_table(project, table["id"])
-        self.qdrant.delete_collection(acc.collection)
+        self.vectordb.delete_collection(acc.table)

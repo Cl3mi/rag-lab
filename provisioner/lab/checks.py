@@ -34,12 +34,12 @@ def _expect(condition: bool, message: str) -> None:
         raise RuntimeError(message)
 
 
-def run_checks(settings: Settings, store: AccountStore, n8n_factory: Callable, litellm, qdrant,
+def run_checks(settings: Settings, store: AccountStore, n8n_factory: Callable, litellm, vectordb,
                http_get: Callable[[str], tuple[int, str]]) -> list[Result]:
     results = [
         _check("n8n ready", lambda: _expect(n8n_factory().is_ready(), "not ready")),
         _check("litellm ready", lambda: _expect(litellm.is_ready(), "not ready")),
-        _check("qdrant ready (with API key)", lambda: _expect(qdrant.is_ready(), "not reachable or key rejected")),
+        _check("pgvector ready (extension installed)", lambda: _expect(vectordb.is_ready(), "not reachable or extension missing")),
         _check("docling ready", lambda: _expect(http_get(f"{settings.docling_url}/health")[0] == 200, "not ready")),
         _check("ollama models", lambda: _ollama_models(settings, http_get)),
     ]
@@ -163,7 +163,7 @@ FIXED_STATES = [s for s in RAG_STATES if s != NAIVE]
 RAG_PAGES = {"chunks": "Chunk inspector", "results": "Evaluation results"}
 
 
-def run_rag_check(settings: Settings, store: AccountStore, n8n_factory: Callable, provisioner, qdrant,
+def run_rag_check(settings: Settings, store: AccountStore, n8n_factory: Callable, provisioner, vectordb,
                   http_get: Callable[[str], tuple[int, str]], driver=rag,
                   log: Callable[[str], None] = lambda message: None) -> tuple[list[Result], str]:
     """Drives ragcheck through the three states of spec §11 and asserts the expected effects.
@@ -179,7 +179,7 @@ def run_rag_check(settings: Settings, store: AccountStore, n8n_factory: Callable
             log(f"rag: {state} ...")
             started = time.monotonic()
             try:
-                run_, sources = _rag_state(acc, state, config, n8n_factory, provisioner, qdrant, driver)
+                run_, sources = _rag_state(acc, state, config, n8n_factory, provisioner, vectordb, driver)
             except Exception as exc:  # a broken state is a red line; the next state still runs
                 results.append(Result(f"rag {state}: index + evaluate", False, str(exc)))
                 continue
@@ -197,7 +197,7 @@ def run_rag_check(settings: Settings, store: AccountStore, n8n_factory: Callable
     return results, rag_summary(runs)
 
 
-def _rag_state(acc, state: str, config: dict, n8n_factory, provisioner, qdrant, driver) -> tuple[dict, set[str]]:
+def _rag_state(acc, state: str, config: dict, n8n_factory, provisioner, vectordb, driver) -> tuple[dict, set[str]]:
     provisioner.reset([CHECK_ACCOUNT])
     session = n8n_factory()
     session.login(acc.email, acc.password)
@@ -210,7 +210,7 @@ def _rag_state(acc, state: str, config: dict, n8n_factory, provisioner, qdrant, 
     run_ = driver.latest_run(session)
     if run_.get("label") not in (None, state):
         raise RuntimeError(f'latest saved run is "{run_.get("label")}", expected "{state}"')
-    return run_, qdrant.sources(acc.collection)
+    return run_, vectordb.sources(acc.table)
 
 
 def _same_files(expected: frozenset[str], found: set[str]) -> str:
