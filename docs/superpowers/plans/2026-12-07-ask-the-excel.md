@@ -37,7 +37,12 @@ grep -rn "version:" $(dirname $(dirname $D))/llms/LmChatOpenAi/LmChatOpenAi.node
 grep -rn "responsesApiEnabled\|useResponsesApi\|baseURL\|options.temperature\|maxRetries\|timeout" $(dirname $(dirname $D))/llms/LmChatOpenAi/*.js | head -20'
 ```
 - [ ] **Step 2:** Answer in the Task 5 commit message (write the answers down, they feed the template): (a) the highest `Agent` typeVersion and whether it runs with **no tool connected**; (b) the highest `lmChatOpenAi` typeVersion, the parameter that picks the model (`model` as a resource-locator `{"__rl":true,"mode":"list"|"id","value":...}` or plain string), whether the node can use the Responses API and how to force Chat Completions (LiteLLM→Ollama only speaks `/v1/chat/completions`), and where temperature/maxTokens/timeout/maxRetries live (`options`); (c) that `N8N_RESTRICT_FILE_ACCESS_TO` accepts `;`-separated paths (`grep -rn "RESTRICT_FILE_ACCESS_TO" /usr/local/lib/node_modules/n8n/dist/ | head`). If (a) is "needs a tool", stop and report to the instructor instead of adding a dummy tool.
-- [ ] **Step 3:** No commit (findings go into Task 5).
+- [x] **Step 3:** No commit (findings go into Task 5).
+
+**Spike results (2026-12-07, n8n 2.48.8 image):**
+- (a) `@n8n/n8n-nodes-langchain.agent` default version is **3.1** (V3 tools agent). Its code has no "needs a tool" guard, so it should run without tools; this is **only proven live** (Task 8). If the live run refuses, stop and ask the instructor; do not add a dummy tool.
+- (b) `lmChatOpenAi` versions are 1, 1.1, 1.2, 1.3. **1.3 defaults `responsesApiEnabled` to true**, and LiteLLM→Ollama only serves `/v1/chat/completions`, so use **typeVersion 1.2** (no Responses API). `model` is a resourceLocator `{"__rl": true, "mode": "id", "value": "__LOCAL_CHAT_MODEL__"}`. `options` holds `temperature`, `maxTokens`, `timeout`, `maxRetries`. The base URL comes from the `Lab AI` credential (`url`), so no `baseURL` option.
+- (c) `N8N_RESTRICT_FILE_ACCESS_TO` is split on `;` (n8n-core `file-system-helper-functions.js`), confirmed.
 
 ### Task 2: The 5-row workbook (R5)
 
@@ -121,8 +126,8 @@ Nodes (ids `c0a1e3f0-0000-4000-8000-0000000006NN`, positions left to right, same
 | `Read Excel` | `n8n-nodes-base.readWriteFile` 1.1 | `operation: read`, `fileSelector: /lab/share/Mitarbeiter-Fakten.xlsx`, `options: {}`, `executeOnce: true` |
 | `Excel to rows` | `n8n-nodes-base.extractFromFile` 1.2 | `operation: xlsx`, `options: {}` |
 | `Facts` | `n8n-nodes-base.code` 2 | `jsCode: "__CODE_SHARE_FACTS__"`, mode run-once-for-all-items |
-| `Agent` | `@n8n/n8n-nodes-langchain.agent` (version from Task 1) | `promptType: define`, `text: ={{ $json.question }}`, `options.systemMessage` below, `retryOnFail: true, maxTries: 3, waitBetweenTries: 2000` |
-| `Local LLM` | `@n8n/n8n-nodes-langchain.lmChatOpenAi` (version from Task 1) | credential `openAiApi` = `{id: "__LAB_AI_CRED_ID__", name: "Lab AI"}`, model `__LOCAL_CHAT_MODEL__`, options `temperature: 0`, `maxTokens: 300`, `timeout: 60000`, `maxRetries: 2`, Chat Completions (per Task 1) ; connected via `ai_languageModel` to `Agent` |
+| `Agent` | `@n8n/n8n-nodes-langchain.agent` **3.1** (Task 1) | `promptType: define`, `text: ={{ $json.question }}`, `options.systemMessage` below, `retryOnFail: true, maxTries: 3, waitBetweenTries: 2000` |
+| `Local LLM` | `@n8n/n8n-nodes-langchain.lmChatOpenAi` **1.2** (Task 1) | credential `openAiApi` = `{id: "__LAB_AI_CRED_ID__", name: "Lab AI"}`, model `__LOCAL_CHAT_MODEL__`, options `temperature: 0`, `maxTokens: 300`, `timeout: 60000`, `maxRetries: 2`,  connected via `ai_languageModel` to `Agent` |
 | notes | `stickyNote` ×4 | style of 00-05: title note, "Where the file comes from" (`/lab/share`, one file for every student, edit it on the host and every student's next question changes), "Why a small local model" (no data leaves the tower, GPU shared, 3B is enough for five facts), "Next step: give the agent a read-file tool; a 3B model calls tools unreliably, so here the chain reads the file and the agent only answers" |
 
 `Agent` system message (German, exactly):
