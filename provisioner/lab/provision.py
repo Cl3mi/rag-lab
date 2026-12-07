@@ -184,6 +184,7 @@ class Provisioner:
             "__TABLE__": acc.table,
             "__EMBED_MODEL__": self.settings.embed_models[0],
             "__CHAT_MODEL__": self.settings.chat_model,
+            "__LOCAL_CHAT_MODEL__": self.settings.local_chat_model,
             "__DOCLING_URL__": self.settings.docling_url,
             "__RUNS_TABLE_ID__": table_id,
             "__GOLDEN_SET__": json.dumps(self.golden_set, ensure_ascii=False),

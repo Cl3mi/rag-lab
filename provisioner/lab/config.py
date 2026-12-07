@@ -39,6 +39,7 @@ class Settings:
     ollama_models: tuple[str, ...]
     public_host: str = ""
     vector_database: str = "vectors"
+    local_chat_model: str = "local-chat"
 
     def _dsn(self, database: str) -> str:
         return f"postgresql://{self.pg_user}:{quote(self.pg_password, safe='')}@{self.pg_host}:5432/{database}"
@@ -104,4 +105,5 @@ class Settings:
             ollama_models=_split(optional("LAB_OLLAMA_MODELS", "bge-m3,nomic-embed-text,qwen2.5:3b")),
             public_host=optional("PUBLIC_HOST", ""),
             vector_database=optional("LAB_VECTOR_DB", "vectors"),
+            local_chat_model=optional("LAB_LOCAL_CHAT_MODEL", "local-chat"),
         )

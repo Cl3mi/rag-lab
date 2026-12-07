@@ -83,3 +83,12 @@ def test_vector_database_can_be_overridden():
     assert s.vector_database == "v2"
     assert s.vector_dsn.endswith("/v2")
     assert s.admin_dsn.endswith("/n8n")
+
+
+def test_local_chat_model_defaults_and_can_be_overridden():
+    assert Settings.from_env(BASE_ENV).local_chat_model == "local-chat"
+    assert Settings.from_env({**BASE_ENV, "LAB_LOCAL_CHAT_MODEL": "lc2"}).local_chat_model == "lc2"
+
+
+def test_ollama_models_default_includes_the_local_chat_model():
+    assert "qwen2.5:3b" in Settings.from_env(BASE_ENV).ollama_models
