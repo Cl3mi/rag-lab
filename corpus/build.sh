@@ -10,6 +10,8 @@ IMAGE=rag-lab-corpus
 FILES=(Mitarbeiterhandbuch_2025.pdf Mitarbeiterhandbuch_2022.pdf
        Reisekosten-Richtlinie_2025.pdf Reisekosten-Richtlinie_2023.pdf
        IT-Leitfaden_2025.pdf IT-Leitfaden_2021.pdf Projekt-Wissensdatenbank.xlsx)
+# Published to lab/share/ (not lab/docs/, which workflow 01 indexes).
+SHARE_FILES=(Mitarbeiter-Fakten.xlsx)
 
 in_corpus() { docker run --rm --user "$(id -u):$(id -g)" -v "$CORPUS:/corpus" "$IMAGE" "$@"; }
 
@@ -28,8 +30,8 @@ section "Render"
 rm -rf "$OUT"
 mkdir -p "$OUT/extract"
 in_corpus python build.py /corpus/src /corpus/out >/dev/null
-for f in "${FILES[@]}"; do [[ -s "$OUT/$f" ]] || die "build did not produce $f"; done
-pass "${#FILES[@]} files in corpus/out/"
+for f in "${FILES[@]}" "${SHARE_FILES[@]}"; do [[ -s "$OUT/$f" ]] || die "build did not produce $f"; done
+pass "$((${#FILES[@]} + ${#SHARE_FILES[@]})) files in corpus/out/"
 
 section "Extract (n8n PDF library, Docling without OCR)"
 script="$(cat "$CORPUS/build/extract-simple.mjs")"
@@ -65,6 +67,9 @@ for existing in "$LAB_ROOT"/lab/docs/*; do
   [[ -n "$keep" ]] || { rm -f "$existing"; echo "  pruned stale $name"; }
 done
 pass "copied ${#FILES[@]} files to lab/docs/"
+mkdir -p "$LAB_ROOT/lab/share"
+for f in "${SHARE_FILES[@]}"; do cp "$OUT/$f" "$LAB_ROOT/lab/share/$f"; done
+pass "copied ${#SHARE_FILES[@]} file(s) to lab/share/"
 
 # Runs on every build (after extraction), independent of whether lab/docs/ changed.
 section "Workflow test fixtures"

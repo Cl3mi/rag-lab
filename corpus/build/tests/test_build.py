@@ -67,3 +67,12 @@ def test_ueber_uns_in_every_pdf(out):
 
 def test_workbook_built(out):
     assert load_workbook(out / "Projekt-Wissensdatenbank.xlsx").sheetnames == ["Lessons Learned"]
+
+
+def test_facts_workbook_is_five_rows_with_a_fact_only_the_file_knows(out):
+    ws = load_workbook(out / "Mitarbeiter-Fakten.xlsx").active
+    rows = [[c.value for c in r] for r in ws.iter_rows()]
+    assert rows[0] == ["Thema", "Fakt"]
+    assert len(rows) == 6                       # header + exactly five facts
+    assert all(r[0] and r[1] for r in rows[1:])  # no empty cells, nothing to guess around
+    assert any("Bruno" in r[1] for r in rows[1:])
