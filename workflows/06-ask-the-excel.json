@@ -1,0 +1,279 @@
+{
+  "name": "06 Ask the Excel",
+  "nodes": [
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000601",
+      "name": "Chat",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        -80
+      ],
+      "parameters": {
+        "options": {}
+      },
+      "webhookId": "__ACCOUNT__-ask-excel"
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000602",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        120
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000603",
+      "name": "Question",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "__CODE_SHARE_QUESTION__"
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000604",
+      "name": "Read Excel",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "/lab/share/Mitarbeiter-Fakten.xlsx",
+        "options": {}
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000605",
+      "name": "Excel to rows",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "operation": "xlsx",
+        "options": {}
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000606",
+      "name": "Facts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "__CODE_SHARE_FACTS__"
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000607",
+      "name": "Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1220,
+        0
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.question }}",
+        "options": {
+          "systemMessage": "=Du beantwortest Fragen zur MCIT Consulting GmbH. Antworte kurz und auf Deutsch und ausschließlich anhand der folgenden Fakten. Steht die Antwort nicht in den Fakten, antworte genau: \"Das weiß ich nicht.\"\n\nFakten:\n{{ $json.facts }}"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000608",
+      "name": "Local LLM",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1240,
+        280
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "__LOCAL_CHAT_MODEL__"
+        },
+        "options": {
+          "temperature": 0,
+          "maxTokens": 300,
+          "timeout": 60000,
+          "maxRetries": 2
+        }
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "__LAB_AI_CRED_ID__",
+          "name": "Lab AI"
+        }
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000610",
+      "name": "Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -420
+      ],
+      "parameters": {
+        "content": "## 📊 06 Ask the Excel (__ACCOUNT__)\nAsks a **local** language model a question about one Excel file. Click **Open chat** and ask, for example: *Wie viele Mitarbeitende hat die MCIT Consulting GmbH?*\n\nThe workflow reads the sheet, turns its rows into plain text and gives that text to the agent together with your question. No chunks, no embeddings, no vector database: five facts fit into the prompt.\n\nNo question (Execute workflow instead of Open chat)? It asks about the company mascot, which only the sheet knows.",
+        "width": 560,
+        "height": 260
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000611",
+      "name": "Note: Shared file",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        440,
+        -420
+      ],
+      "parameters": {
+        "content": "### 📁 One file for everyone\n`/lab/share/Mitarbeiter-Fakten.xlsx` is the same file for every student, mounted read-only. The instructor edits it once on the tower and **your next question already sees the change**. Same idea as a shared Google Drive folder, but local.",
+        "width": 520,
+        "height": 200
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000612",
+      "name": "Note: Local model",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        -420
+      ],
+      "parameters": {
+        "content": "### 🖥️ Why a small local model\nThe model runs on the tower GPU (`local-chat`, a 3B model): no data leaves the room, it keeps working without the university API, and it is enough for five facts. If the answer is not in the sheet, the system message tells it to say *Das weiß ich nicht.* instead of guessing.",
+        "width": 520,
+        "height": 220
+      }
+    },
+    {
+      "id": "c0a1e3f0-0000-4000-8000-000000000613",
+      "name": "Note: Next step",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        -170
+      ],
+      "parameters": {
+        "content": "### ➡️ Next step\nHere the workflow reads the file and the agent only answers. Try giving the agent a **tool** that reads the file itself. Small models call tools unreliably, so that is a good experiment: compare it with this version.",
+        "width": 520,
+        "height": 170
+      }
+    }
+  ],
+  "connections": {
+    "Chat": {
+      "main": [
+        [
+          {
+            "node": "Question",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Question",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Question": {
+      "main": [
+        [
+          {
+            "node": "Read Excel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Excel": {
+      "main": [
+        [
+          {
+            "node": "Excel to rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Excel to rows": {
+      "main": [
+        [
+          {
+            "node": "Facts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Facts": {
+      "main": [
+        [
+          {
+            "node": "Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Local LLM": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

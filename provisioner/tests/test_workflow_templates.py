@@ -277,3 +277,48 @@ def test_pages_wire_in_the_clippy_helper():
     for name in ("03 Chunk inspector", "05 Results"):
         code = nodes(name)["Build page"]["parameters"]["jsCode"]
         assert 'class="clippy"' in code and "clippy-pin" in code, name
+
+
+# ---- 06 Ask the Excel (spec section C)
+
+ASK = "06 Ask the Excel"
+
+
+def test_ask_the_excel_reads_only_the_shared_file():
+    ns = nodes(ASK)
+    read = ns["Read Excel"]
+    assert read["parameters"]["fileSelector"] == "/lab/share/Mitarbeiter-Fakten.xlsx"
+    assert read.get("executeOnce") is True
+    assert "/lab/docs" not in json.dumps(workflows()[ASK])  # never indexed with the RAG documents
+
+
+def test_ask_the_excel_both_triggers_feed_the_question():
+    conns = workflows()[ASK]["connections"]
+    assert [t["node"] for t in conns["Chat"]["main"][0]] == ["Question"]
+    assert [t["node"] for t in conns["Start"]["main"][0]] == ["Question"]
+    chain = ["Question", "Read Excel", "Excel to rows", "Facts", "Agent"]
+    for a, b in zip(chain, chain[1:]):
+        assert [t["node"] for t in conns[a]["main"][0]] == [b]
+
+
+def test_ask_the_excel_agent_uses_the_local_model_deterministically():
+    wf = workflows()[ASK]
+    ns = nodes(ASK)
+    link = wf["connections"]["Local LLM"]["ai_languageModel"][0][0]
+    assert link["node"] == "Agent"
+    llm = ns["Local LLM"]
+    assert llm["typeVersion"] == 1.2  # 1.3 defaults to the Responses API, which LiteLLM/Ollama do not serve
+    assert llm["parameters"]["model"]["value"] == "local-chat"
+    assert llm["parameters"]["options"]["temperature"] == 0
+    assert llm["credentials"]["openAiApi"]["id"] == "c1"
+    agent = ns["Agent"]
+    assert agent["retryOnFail"] is True and agent["maxTries"] == 3
+    system = agent["parameters"]["options"]["systemMessage"]
+    assert "Das weiß ich nicht" in system and "{{ $json.facts }}" in system
+
+
+def test_ask_the_excel_local_model_name_comes_from_the_setting():
+    values = {**VALUES, "__LOCAL_CHAT_MODEL__": "lc2", **load_code(ROOT)}
+    wf = next(render(text, values) for _, text in load_templates(ROOT) if '"06 Ask the Excel"' in text)
+    llm = next(n for n in wf["nodes"] if n["name"] == "Local LLM")
+    assert llm["parameters"]["model"]["value"] == "lc2"
