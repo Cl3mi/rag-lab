@@ -150,7 +150,7 @@ questions with instructor notes. Details: `docs/superpowers/specs/2026-11-24-doc
 
 ## RAG workflows
 
-Every account gets six workflows (details: `docs/superpowers/specs/2026-11-24-rag-workflows-design.md`):
+Every account gets seven workflows (details: `docs/superpowers/specs/2026-11-24-rag-workflows-design.md`):
 
 | Workflow | What it is |
 |---|---|
@@ -160,11 +160,28 @@ Every account gets six workflows (details: `docs/superpowers/specs/2026-11-24-ra
 | 03 Chunk inspector | Page `http://<tower>/webhook/<account>/chunks`: what is stored, boilerplate in red |
 | 04 Evaluate | Runs the 9 golden questions through 02 Chat and saves a labelled run |
 | 05 Results | Page `http://<tower>/webhook/<account>/results`: all runs and the latest run per question |
+| 06 Ask the Excel | Separate from the RAG loop: an agent answers questions about one shared Excel file with a local model (see below) |
 
 The workflows start **naive**. Fixes are deactivated nodes; students select one and press `D`, then re-index (01) and
 re-evaluate (04, after changing the run label). 01: *Remove boilerplate*, *Format fix*, *Rows as records*, *Use Docling*.
 02: *Score threshold* (0.55), *Strict prompt*. The page URLs are also on the handout cards. The hidden account
-`ragcheck` is used only by `./check.sh --rag` and never appears on the cards.
+`ragcheck` is used only by `./check.sh --rag` and `--share` and never appears on the cards.
+
+### Shared file and local model (workflow 06)
+
+`lab/share/Mitarbeiter-Fakten.xlsx` (five facts about the company, one per row, columns `Thema` and `Fakt`) is mounted
+read-only into n8n at `/lab/share`, so every student reads **the same file**: edit it once on the tower and the next
+question of every student already sees the change. It is separate from `lab/docs`, so 01 never indexes it and the RAG
+numbers stay the same. `corpus/build.sh` regenerates it (`corpus/src/06-mitarbeiter-fakten.yaml`); one fact, the
+mascot, is invented so a correct answer proves the sheet was read.
+
+06 reads the sheet, turns the rows into plain text and hands them to an n8n **AI Agent** together with the question; no
+chunking, no embeddings. The agent's model is `local-chat` (`qwen2.5:3b` on the tower GPU through LiteLLM and Ollama,
+mocked in dev mode), which keeps working without the university API. `./setup.sh` pulls and warms the model; Ollama
+keeps all three models resident (`OLLAMA_MAX_LOADED_MODELS=4`, 4k context, 10 parallel requests).
+`./check.sh --share` runs 06 as `ragcheck` and asks `local-chat` eight questions at once. An existing lab only needs
+`docker compose up -d` (for the new mount) and `./setup.sh` (adds 06, no reset). Changing the file's columns breaks 06
+on purpose with an error naming the file; Nextcloud or Google Drive are not part of the lab.
 
 ## Running the lecture
 
