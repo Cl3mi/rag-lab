@@ -6,7 +6,7 @@ import pytest
 
 from lab.accounts import AccountStore
 from lab import rag
-from lab.checks import RAG_DOCS, STALE_DOCS, Result, format_results, run_checks, run_load, run_rag_check
+from lab.checks import RAG_DOCS, STALE_DOCS, Result, format_results, run_checks, run_load, run_rag_check, run_share_check
 from lab.config import Settings
 from lab.n8n import N8nError
 
@@ -104,7 +104,7 @@ def test_every_chat_model_gets_its_own_result(ctx):
     litellm.chat = lambda key, model, prompt: answered.append(model) or "ok"
     results = run_checks(settings, store, n8n, litellm, vectordb, http_get)
     names = [r.name for r in results]
-    assert "chat gpt-x via uni API" in names and "chat gpt-y via uni API" in names
+    assert "chat gpt-x" in names and "chat gpt-y" in names
     assert answered[:2] == ["gpt-x", "gpt-y"]
 
 
@@ -118,7 +118,7 @@ def test_one_failing_chat_model_does_not_hide_the_others(ctx):
         return "ok"
     litellm.chat = chat
     by_name = {r.name: r for r in run_checks(settings, store, n8n, litellm, vectordb, http_get)}
-    assert not by_name["chat gpt-x via uni API"].ok and by_name["chat gpt-y via uni API"].ok
+    assert not by_name["chat gpt-x"].ok and by_name["chat gpt-y"].ok
 
 
 def test_run_load_reports_each_account_and_summary(ctx):
@@ -347,3 +347,67 @@ def test_docs_without_stale_glob_matches_stale_docs():
     globs = pattern.strip("{}").split(",")
     survivors = {d for d in RAG_DOCS if any(fnmatch.fnmatch(d, g) for g in globs)}
     assert survivors == RAG_DOCS - STALE_DOCS
+
+
+# ---- check --share: 06 end to end, then parallel local-chat questions
+
+
+class ShareDriver:
+    WF_ASK = "06 Ask the Excel"
+
+    def __init__(self, output="Das Maskottchen ist der Steinbock Bruno.", fail=None):
+        self.output, self.fail, self.runs = output, fail, []
+
+    def run(self, session, name, trigger="Start", timeout=1800, sleep=None):
+        if self.fail:
+            raise rag.RagError(self.fail)
+        self.runs.append((name, trigger, timeout))
+        return "E1"
+
+    def node_output(self, session, execution_id, node):
+        assert (execution_id, node) == ("E1", "Agent")
+        return {"output": self.output}
+
+
+def share(ctx, driver, litellm=None):
+    settings, store = ctx
+    n8n, good_litellm, _, _ = good_services()
+    return run_share_check(settings, store, n8n, litellm or good_litellm, driver=driver)
+
+
+def test_share_check_green_when_06_answers_from_the_file_and_parallel_chat_works(ctx):
+    driver = ShareDriver()
+    answer, parallel = share(ctx, driver)
+    assert answer.ok and not answer.warn and "Bruno" in answer.detail
+    assert driver.runs == [("06 Ask the Excel", "Start", 180)]
+    assert parallel.ok and "8 parallel" in parallel.detail
+
+
+def test_share_check_a_failed_06_run_is_a_red_line_and_the_parallel_check_still_runs(ctx):
+    answer, parallel = share(ctx, ShareDriver(fail="Read Excel: file not found"))
+    assert not answer.ok and "file not found" in answer.detail
+    assert parallel.ok
+
+
+def test_share_check_an_answer_without_the_fact_only_warns(ctx):
+    answer, _ = share(ctx, ShareDriver(output="Das weiß ich nicht."))
+    assert answer.ok and answer.warn and "Bruno" in answer.detail
+
+
+def test_share_check_parallel_uses_the_local_model_and_eight_different_keys(ctx):
+    settings, _ = ctx
+    calls = []
+    def chat(key, model, prompt):
+        calls.append((key, model))
+        return "ok"
+    litellm = Stub(chat=chat)
+    share(ctx, ShareDriver(), litellm)
+    assert len(calls) == 8 and len({k for k, _ in calls}) == 8
+    assert {m for _, m in calls} == {settings.local_chat_model}
+
+
+def test_share_check_parallel_reports_failures(ctx):
+    def chat(key, model, prompt):
+        raise RuntimeError("ollama down")
+    _, parallel = share(ctx, ShareDriver(), Stub(chat=chat))
+    assert not parallel.ok and "8 failed" in parallel.detail and "ollama down" in parallel.detail

@@ -86,3 +86,12 @@ def test_set_run_label_changes_only_the_value():
     params = s.saved["nodes"][0]["parameters"]
     assert params["assignments"]["assignments"] == [{"id": "a1", "name": "label", "value": "docling", "type": "string"}]
     assert params["options"] == {}
+
+
+def test_node_output_reads_the_first_item_of_a_node(monkeypatch):
+    data = {"resultData": {"runData": {"Agent": [{"data": {"main": [[{"json": {"output": "Bruno"}}]]}}]}}}
+    monkeypatch.setattr(rag, "parse", lambda raw: data)
+    session = Session(["success"])
+    assert rag.node_output(session, "E1", "Agent") == {"output": "Bruno"}
+    with pytest.raises(rag.RagError, match="Facts"):
+        rag.node_output(Session(["success"]), "E1", "Facts")

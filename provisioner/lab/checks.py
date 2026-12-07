@@ -77,10 +77,10 @@ def _chat_results(settings: Settings, litellm, api_key: str) -> list[Result]:
     try:
         models = litellm.chat_models(settings.embed_models)
     except Exception as exc:
-        return [Result("chat via uni API", False, str(exc))]
+        return [Result("chat models", False, str(exc))]
     if not models:
-        return [Result("chat via uni API", False, "no chat model configured in litellm/config.yaml")]
-    return [_check(f"chat {model} via uni API", lambda m=model: _chat(litellm, api_key, m)) for model in models]
+        return [Result("chat models", False, "no chat model configured in litellm/config.yaml")]
+    return [_check(f"chat {model}", lambda m=model: _chat(litellm, api_key, m)) for model in models]
 
 
 def _chat(litellm, api_key: str, model: str) -> str:
@@ -113,6 +113,7 @@ def run_load(settings: Settings, store: AccountStore, litellm) -> list[Result]:
         try:
             litellm.embed(acc.litellm_key, settings.embed_models[0], CHECK_TEXT)
             litellm.chat(acc.litellm_key, model, "Antworte nur mit: ok")
+            litellm.chat(acc.litellm_key, settings.local_chat_model, "Antworte nur mit: ok")
             return Result(f"load {acc.name}", True, f"{time.monotonic() - start:.1f}s")
         except Exception as exc:
             return Result(f"load {acc.name}", False, str(exc))
@@ -125,6 +126,51 @@ def run_load(settings: Settings, store: AccountStore, litellm) -> list[Result]:
     failed = sum(not r.ok for r in results)
     results.append(Result("load summary", failed == 0, f"{len(accounts)} parallel runs in {total:.1f}s, {failed} failed"))
     return results
+
+
+SHARE_FACT = "bruno"  # the invented mascot in lab/share/Mitarbeiter-Fakten.xlsx; no model knows it
+SHARE_PARALLEL = 8
+
+
+def run_share_check(settings: Settings, store: AccountStore, n8n_factory: Callable, litellm,
+                    driver=rag) -> list[Result]:
+    """Workflow 06 end to end as ragcheck, then SHARE_PARALLEL simultaneous questions to the local model.
+
+    A broken run FAILS; an answer that misses the fact only WARNS (LLM-dependent, like the RAG check)."""
+    return [_share_answer(store, n8n_factory, driver), _share_parallel(settings, store, litellm)]
+
+
+def _share_answer(store: AccountStore, n8n_factory: Callable, driver) -> Result:
+    name = "06 answers from the shared file"
+    acc = store.get(CHECK_ACCOUNT)
+    try:
+        session = n8n_factory()
+        session.login(acc.email, acc.password)
+        execution_id = driver.run(session, driver.WF_ASK, "Start", timeout=180)
+        answer = str(driver.node_output(session, execution_id, "Agent").get("output", "")).replace("\n", " ")
+    except Exception as exc:
+        return Result(name, False, str(exc))
+    if SHARE_FACT in answer.lower():
+        return Result(name, True, answer[:60])
+    return Result(name, True, f"expected 'Bruno', got {answer[:60]!r}", warn=True)
+
+
+def _share_parallel(settings: Settings, store: AccountStore, litellm) -> Result:
+    def one(acc) -> str | None:
+        try:
+            litellm.chat(acc.litellm_key, settings.local_chat_model, "Antworte nur mit: ok")
+            return None
+        except Exception as exc:
+            return str(exc)
+
+    accounts = store.accounts()[:SHARE_PARALLEL]
+    started = time.monotonic()
+    with ThreadPoolExecutor(max_workers=len(accounts)) as pool:
+        errors = [e for e in pool.map(one, accounts) if e]
+    detail = f"{len(accounts)} parallel questions in {time.monotonic() - started:.1f}s, {len(errors)} failed"
+    if errors:
+        detail += f" ({errors[0]})"
+    return Result("local-chat parallel", not errors, detail)
 
 
 def format_results(results: list[Result]) -> str:
