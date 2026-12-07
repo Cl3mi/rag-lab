@@ -101,7 +101,7 @@ class Settings:
             chat_model=optional("LAB_CHAT_MODEL", "uni-gpt"),
             golden_set=optional("LAB_GOLDEN_SET", "/golden-set.yaml"),
             embed_models=_split(optional("LAB_EMBED_MODELS", "embed-bge-m3,embed-nomic")),
-            ollama_models=_split(optional("LAB_OLLAMA_MODELS", "bge-m3,nomic-embed-text")),
+            ollama_models=_split(optional("LAB_OLLAMA_MODELS", "bge-m3,nomic-embed-text,qwen2.5:3b")),
             public_host=optional("PUBLIC_HOST", ""),
             vector_database=optional("LAB_VECTOR_DB", "vectors"),
         )

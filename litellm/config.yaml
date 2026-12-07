@@ -34,6 +34,16 @@ model_list:
     model_info:
       mode: embedding
 
+  # Local chat model on the tower GPU (workflow 06). Same openai/ form as the embedders. Not a uni model, so it
+  # keeps working when the university API is down. Name must match LAB_LOCAL_CHAT_MODEL; the Ollama tag
+  # must be in LAB_OLLAMA_MODELS (setup.sh pulls and warms it).
+  - model_name: local-chat
+    litellm_params:
+      model: openai/qwen2.5:3b
+      api_base: http://ollama:11434/v1
+      api_key: ollama
+      temperature: 0
+
 litellm_settings:
   drop_params: true
   custom_provider_map:

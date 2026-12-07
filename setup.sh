@@ -94,6 +94,15 @@ for model in "${models[@]}"; do
   compose exec -T ollama ollama pull "$model"
 done
 
+section "Warming the local chat model"
+# Loads it into GPU memory now, so the first student's question does not wait for a cold start.
+# The tag must match litellm/config.yaml (local-chat) and LAB_OLLAMA_MODELS.
+if compose exec -T ollama ollama run qwen2.5:3b "ok" >/dev/null 2>&1; then
+  pass "qwen2.5:3b loaded"
+else
+  echo "  warm-up failed - the first question will be slow"
+fi
+
 section "Provisioning accounts"
 if ! lab setup; then
   lab handouts || true

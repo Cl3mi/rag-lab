@@ -43,7 +43,7 @@ def good_services():
     litellm = Stub(is_ready=ok(), chat_models=ok(["gpt-x"]), embed=ok([0.1, 0.2]),
                     embed_base64=ok(base64.b64encode(bytes(8)).decode()), chat=ok("pong"))
     vectordb = Stub(is_ready=ok())
-    http_get = lambda url: (200, '{"models":[{"name":"bge-m3:latest"},{"name":"nomic-embed-text:latest"}]}')
+    http_get = lambda url: (200, '{"models":[{"name":"bge-m3:latest"},{"name":"nomic-embed-text:latest"},{"name":"qwen2.5:3b"}]}')
     return n8n, litellm, vectordb, http_get
 
 
