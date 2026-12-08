@@ -8,7 +8,7 @@ import httpx
 
 from .access import terminal_qr, write_png
 from .accounts import ACCOUNT_NAMES, ALL_ACCOUNTS, AccountStore
-from .checks import format_results, run_checks, run_load, run_rag_check, run_share_check
+from .checks import format_results, run_checks, run_load, run_rag_check, run_share_check, run_stress_check
 from .config import Settings
 from .handouts import render_handouts
 from .litellm import LiteLLMClient
@@ -32,6 +32,8 @@ def build_parser() -> argparse.ArgumentParser:
                        help="only the RAG regression on the hidden ragcheck account (slow, resets ragcheck)")
     check.add_argument("--share", action="store_true",
                        help="only workflow 06 end to end (as ragcheck) and 8 parallel local-chat questions")
+    check.add_argument("--stress", action="store_true",
+                       help="8 students at once: index, evaluate, ask 06 (slow; RESETS student01-08 afterwards)")
     access = sub.add_parser("access", help="print QR code for the lab URL")
     access.add_argument("--url", required=True)
     access.add_argument("--png", help="also write a PNG to this path")
@@ -94,6 +96,12 @@ def main(argv: list[str] | None = None) -> int:
         log = lambda message: print(message, flush=True)
         results, summary = run_rag_check(settings, store, n8n_factory, make_provisioner(), vectordb, _http_get, log=log)
         print(f"\n{summary}\n")
+        print(format_results(results))
+        return 0 if all(r.ok for r in results) else 1
+
+    if args.command == "check" and args.stress:
+        log = lambda message: print(message, flush=True)
+        results = run_stress_check(settings, store, n8n_factory, make_provisioner(), log=log)
         print(format_results(results))
         return 0 if all(r.ok for r in results) else 1
 

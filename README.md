@@ -89,6 +89,26 @@ printed password (and deletes that student's work).
 | 5 logins per minute per email | Several quick logins as the same account give "too many requests". Wait a minute. |
 | 10 invitations per 5 minutes | After a lost state file, `setup.sh` may pause up to about 5 minutes. It prints the wait. |
 
+## Installing on the tower and the hardware test
+
+```bash
+git pull                      # master; on a fresh tower: git clone git@github.com:Cl3mi/rag-lab.git rag-lab
+docker compose down           # only when an older version is running (frees the old Qdrant containers)
+./setup.sh                    # builds the pgvector image, pulls qwen2.5:3b, adds it to an old .env, creates workflow 06
+./reset.sh --all              # once, when upgrading: the old workflows are Qdrant-era (setup prints !! lines)
+./tower-test.sh --stress      # the whole hardware test, about 15-25 minutes
+```
+
+`./tower-test.sh` checks, in order: preflight (`LAB_MODE=gpu`, GPUs, the three Ollama models), `./check.sh`
+(services, GPUs, embeddings, every account), `--share` (workflow 06 end to end with the real local model),
+`--load` (10 parallel embed + chat requests), `--rag` (retrieval regression: naive 2/8 → fixed 8/8) and, with
+`--stress`, **8 students at once**: all index the documents (Docling + embeddings + pgvector), all run 04 Evaluate
+(9 questions each through 02 and the LLM), all ask 06 three times. It reports median/max time per phase, the GPU
+memory and utilisation peaks, and whether all three Ollama models stayed resident. The stress test resets
+`student01-08` when it is done. Everything is logged to `state/tower-test-<time>.log`; exit code 0 = ready.
+With the real uni model the WARN lines of `--rag` (correctness, q09) should disappear. Run it **in `gpu` mode** on the
+tower (`./setup.sh` without `--dev`/`--cpu`); dev mode mocks the models and proves nothing about the hardware.
+
 ## Test day (days before the lecture, in the lecture room)
 
 1. Connect the tower to the student LAN. Pick the address on the student LAN: `./show-access.sh --ip <address> --apply`.

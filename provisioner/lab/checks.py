@@ -173,6 +173,58 @@ def _share_parallel(settings: Settings, store: AccountStore, litellm) -> Result:
     return Result("local-chat parallel", not errors, detail)
 
 
+STRESS_USERS = 8
+STRESS_ASKS = 3
+
+
+def run_stress_check(settings: Settings, store: AccountStore, n8n_factory: Callable, provisioner, driver=rag,
+                     users: int = STRESS_USERS, asks: int = STRESS_ASKS,
+                     log: Callable[[str], None] = lambda message: None) -> list[Result]:
+    """`users` students work at the same time, like in the lecture: all index the documents (Docling, embeddings,
+    pgvector), then all run 04 Evaluate (9 questions each through 02 Chat and the LLM), then all ask 06 `asks` times.
+
+    Uses the first student/tutor accounts (never ragcheck) and RESETS them at the end: run it before the course."""
+    accounts = [acc for acc in store.accounts() if acc.name != CHECK_ACCOUNT][:users]
+    phases = [
+        (f"stress: 01 Index documents ({len(accounts)} users)",
+         lambda session: driver.run(session, driver.WF_INDEX, timeout=1800)),
+        (f"stress: 04 Evaluate, 9 questions each ({len(accounts)} users)",
+         lambda session: driver.run(session, driver.WF_EVALUATE, timeout=1800)),
+        (f"stress: 06 Ask the Excel x{asks} ({len(accounts)} users)",
+         lambda session: [driver.run(session, driver.WF_ASK, "Start", timeout=300) for _ in range(asks)]),
+    ]
+    results = []
+    try:
+        for name, action in phases:
+            log(f"{name} ...")
+            results.append(_stress_phase(name, accounts, n8n_factory, action))
+    finally:
+        log("stress: resetting the accounts it used ...")
+        provisioner.reset([acc.name for acc in accounts])
+    return results
+
+
+def _stress_phase(name: str, accounts: list, n8n_factory: Callable, action: Callable) -> Result:
+    def one(acc) -> tuple[float, str | None]:
+        started = time.monotonic()
+        try:
+            session = n8n_factory()
+            session.login(acc.email, acc.password)
+            action(session)
+            return time.monotonic() - started, None
+        except Exception as exc:  # a failing student is a red line, never a crash of the whole phase
+            return time.monotonic() - started, f"{acc.name}: {exc}"
+
+    with ThreadPoolExecutor(max_workers=len(accounts)) as pool:
+        outcomes = list(pool.map(one, accounts))
+    seconds = sorted(s for s, _ in outcomes)
+    errors = [e for _, e in outcomes if e]
+    detail = f"median {seconds[len(seconds) // 2]:.0f}s, max {seconds[-1]:.0f}s, {len(errors)} failed"
+    if errors:
+        detail += f" ({errors[0]})"
+    return Result(name, not errors, detail)
+
+
 def format_results(results: list[Result]) -> str:
     def status(r: Result) -> str:
         return "FAIL" if not r.ok else "WARN" if r.warn else "PASS"

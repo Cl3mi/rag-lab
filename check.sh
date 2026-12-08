@@ -4,6 +4,7 @@
 #   ./check.sh --load   additionally 10 parallel embed+chat runs
 #   ./check.sh --rag    RAG regression on the hidden ragcheck account (~1.5 min on the dev stack with
 #                       the mock LLM; real LLM answers and judging add time). Runs only this check.
+#   ./check.sh --stress 8 students at once: index, evaluate, ask 06. Slow; RESETS student01-08 afterwards.
 #   ./check.sh --share  workflow 06 end to end (as ragcheck) + 8 parallel local-chat questions. Runs only this check.
 set -uo pipefail
 source "$(dirname "$0")/scripts/lib.sh"

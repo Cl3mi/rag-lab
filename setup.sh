@@ -33,6 +33,13 @@ MODE="$(lab_env LAB_MODE)"; MODE="${MODE:-gpu}"
 [[ -n "$(lab_env LITELLM_MASTER_KEY)" ]] || set_env_value LITELLM_MASTER_KEY "sk-$(openssl rand -hex 24)"
 [[ -n "$(lab_env LAB_OWNER_PASSWORD)" ]] || set_env_value LAB_OWNER_PASSWORD "Lab-$(openssl rand -hex 6)-7"
 
+# An .env from an older install lists only the embedders. Workflow 06 needs the local chat model too.
+models_now="$(lab_env LAB_OLLAMA_MODELS)"
+if [[ -n "$models_now" && ",${models_now// /}," != *",qwen2.5:3b,"* ]]; then
+  set_env_value LAB_OLLAMA_MODELS "$models_now,qwen2.5:3b"
+  echo "LAB_OLLAMA_MODELS now includes qwen2.5:3b (the local chat model for workflow 06)."
+fi
+
 if [[ -z "$(lab_env LAB_HOST)" ]]; then
   first_ip="$(candidate_ips | awk 'NR==1 { print $2 }')"
   set_env_value LAB_HOST "${first_ip:-localhost}"

@@ -6,7 +6,7 @@ import pytest
 
 from lab.accounts import AccountStore
 from lab import rag
-from lab.checks import RAG_DOCS, STALE_DOCS, Result, format_results, run_checks, run_load, run_rag_check, run_share_check
+from lab.checks import RAG_DOCS, STALE_DOCS, Result, format_results, run_checks, run_load, run_rag_check, run_share_check, run_stress_check
 from lab.config import Settings
 from lab.n8n import N8nError
 
@@ -411,3 +411,81 @@ def test_share_check_parallel_reports_failures(ctx):
         raise RuntimeError("ollama down")
     _, parallel = share(ctx, ShareDriver(), Stub(chat=chat))
     assert not parallel.ok and "8 failed" in parallel.detail and "ollama down" in parallel.detail
+
+
+# ---- check --stress: 8 students at once through index, evaluate and 06
+
+
+class StressSession:
+    def __init__(self, driver):
+        self.driver, self.email = driver, None
+
+    def login(self, email, password):
+        self.email = email
+
+
+class StressDriver:
+    WF_INDEX, WF_EVALUATE, WF_ASK = "01 Index documents", "04 Evaluate", "06 Ask the Excel"
+
+    def __init__(self, fail_for=()):
+        self.fail_for, self.calls = set(fail_for), []
+
+    def run(self, session, name, trigger="Start", timeout=1800, sleep=None):
+        self.calls.append((session.email, name, trigger))
+        if (session.email, name) in self.fail_for:
+            raise rag.RagError(f"{name} error: boom")
+        return "E1"
+
+
+class RecordingProvisioner:
+    def __init__(self):
+        self.reset_calls = []
+
+    def reset(self, names):
+        self.reset_calls.append(list(names))
+
+
+def stress(ctx, driver, users=8, asks=3):
+    settings, store = ctx
+    prov = RecordingProvisioner()
+    factory = lambda: StressSession(driver)
+    return run_stress_check(settings, store, factory, prov, driver=driver, users=users, asks=asks), prov
+
+
+def test_stress_runs_the_three_phases_for_eight_students_and_never_touches_ragcheck(ctx):
+    driver = StressDriver()
+    results, prov = stress(ctx, driver)
+    assert [r.name for r in results] == ["stress: 01 Index documents (8 users)",
+                                         "stress: 04 Evaluate, 9 questions each (8 users)",
+                                         "stress: 06 Ask the Excel x3 (8 users)"]
+    assert all(r.ok for r in results), [r.detail for r in results]
+    emails = {c[0] for c in driver.calls}
+    assert len(emails) == 8 and not any(e.startswith("ragcheck") for e in emails)
+    per_workflow = {w: sum(1 for c in driver.calls if c[1] == w) for w in ("01 Index documents", "04 Evaluate", "06 Ask the Excel")}
+    assert per_workflow == {"01 Index documents": 8, "04 Evaluate": 8, "06 Ask the Excel": 24}
+    assert all(c[2] == "Start" for c in driver.calls if c[1] == "06 Ask the Excel")
+
+
+def test_stress_resets_exactly_the_accounts_it_used_even_when_a_phase_fails(ctx):
+    _, store = ctx
+    first = store.accounts()[0]
+    driver = StressDriver(fail_for={(first.email, "01 Index documents")})
+    results, prov = stress(ctx, driver)
+    assert not results[0].ok and "1 failed" in results[0].detail and "boom" in results[0].detail
+    assert results[1].ok and results[2].ok  # the other phases still run
+    assert len(prov.reset_calls) == 1 and len(prov.reset_calls[0]) == 8 and "ragcheck" not in prov.reset_calls[0]
+
+
+def test_stress_a_worker_that_cannot_log_in_is_a_failure_not_a_crash(ctx):
+    class BadSession(StressSession):
+        def login(self, email, password):
+            raise RuntimeError("429 rate limited")
+    settings, store = ctx
+    results = run_stress_check(settings, store, lambda: BadSession(StressDriver()), RecordingProvisioner(),
+                               driver=StressDriver())
+    assert all(not r.ok and "8 failed" in r.detail for r in results)
+
+
+def test_stress_detail_reports_timings(ctx):
+    results, _ = stress(ctx, StressDriver())
+    assert "median" in results[0].detail and "max" in results[0].detail
