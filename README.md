@@ -91,8 +91,27 @@ printed password (and deletes that student's work).
 
 ## Installing on the tower and the hardware test
 
+**Easy way (recommended):** clone, plug in the USB stick with the `.env`, run one command.
+
 ```bash
-git pull                      # master; on a fresh tower: git clone git@github.com:Cl3mi/rag-lab.git rag-lab
+git clone git@github.com:Cl3mi/rag-lab.git rag-lab && cd rag-lab     # or: git pull
+./install-tower.sh --stress          # finds .env (here or on the stick), checks the machine, installs, tests
+```
+
+`./install-tower.sh` can be run again at any time. It (1) checks the machine: docker, 2 GPUs, containers can use the
+GPUs, free ports 80/443, disk space, registry reachable; (2) finds the `.env` (in the repo, on a mounted USB stick, or
+`./install-tower.sh /path/to/.env`), fixes Windows line endings, checks `LAB_MODE=gpu` and `UNI_*` (plus the tunnel
+values when `PUBLIC_HOST` is set) and refuses to swap in a `.env` with a different encryption key over existing data;
+(3) runs `./setup.sh`, retried up to 3 times (image pulls fail now and then); (4) resets the accounts once if an old
+Qdrant install is found; (5) runs `./tower-test.sh`. It stops at the first problem with the fix next to it.
+`--check-only` does only steps 1-2 (do this first, before the lecture room), `--no-test` skips the test.
+The `.env` can be copied in before or after the clone: put it in the repo directory, or leave it on the stick.
+Log: `state/install-<time>.log`.
+
+By hand (what the script does):
+
+```bash
+git pull                      # master
 docker compose down           # only when an older version is running (frees the old Qdrant containers)
 ./setup.sh                    # builds the pgvector image, pulls qwen2.5:3b, adds it to an old .env, creates workflow 06
 ./reset.sh --all              # once, when upgrading: the old workflows are Qdrant-era (setup prints !! lines)
