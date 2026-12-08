@@ -6,7 +6,7 @@ import pytest
 
 from lab.accounts import AccountStore
 from lab import rag
-from lab.checks import RAG_DOCS, STALE_DOCS, Result, format_results, run_checks, run_load, run_rag_check
+from lab.checks import RAG_DOCS, STALE_DOCS, Result, format_results, run_checks, run_load, run_rag_check, run_share_check, run_stress_check
 from lab.config import Settings
 from lab.n8n import N8nError
 
@@ -29,7 +29,7 @@ def boom(*a, **k):
 @pytest.fixture
 def ctx(tmp_path):
     settings = Settings.from_env({"LAB_HOST": "h", "LAB_OWNER_EMAIL": "o", "LAB_OWNER_PASSWORD": "Owner-1234",
-                                  "LITELLM_MASTER_KEY": "sk-m", "QDRANT_API_KEY": "qk",
+                                  "LITELLM_MASTER_KEY": "sk-m", "POSTGRES_PASSWORD": "pgpw",
                                   "LAB_EMBED_MODELS": "embed-a"})
     store = AccountStore.load(tmp_path / "a.json", "lab.local", random.Random(1))
     for acc in store.accounts():
@@ -42,9 +42,9 @@ def good_services():
                        list_credentials=ok([{"name": "Lab AI"}, {"name": "Vector DB"}]))
     litellm = Stub(is_ready=ok(), chat_models=ok(["gpt-x"]), embed=ok([0.1, 0.2]),
                     embed_base64=ok(base64.b64encode(bytes(8)).decode()), chat=ok("pong"))
-    qdrant = Stub(is_ready=ok())
-    http_get = lambda url: (200, '{"models":[{"name":"bge-m3:latest"},{"name":"nomic-embed-text:latest"}]}')
-    return n8n, litellm, qdrant, http_get
+    vectordb = Stub(is_ready=ok())
+    http_get = lambda url: (200, '{"models":[{"name":"bge-m3:latest"},{"name":"nomic-embed-text:latest"},{"name":"qwen2.5:3b"}]}')
+    return n8n, litellm, vectordb, http_get
 
 
 def test_all_green(ctx):
@@ -57,10 +57,10 @@ def test_all_green(ctx):
 
 def test_missing_ollama_model_and_failed_login_are_reported(ctx):
     settings, store = ctx
-    n8n, litellm, qdrant, _ = good_services()
+    n8n, litellm, vectordb, _ = good_services()
     http_get = lambda url: (200, '{"models":[{"name":"bge-m3:latest"}]}')
     calls = iter([Stub(is_ready=ok())] + [Stub(login=boom)] * 10)
-    results = run_checks(settings, store, lambda: next(calls), litellm, qdrant, http_get)
+    results = run_checks(settings, store, lambda: next(calls), litellm, vectordb, http_get)
     failed = {r.name: r.detail for r in results if not r.ok}
     assert "nomic-embed-text" in failed["ollama models"]
     assert "down" in failed["account student01"]
@@ -68,9 +68,9 @@ def test_missing_ollama_model_and_failed_login_are_reported(ctx):
 
 def _base64_result(ctx, value):
     settings, store = ctx
-    n8n, litellm, qdrant, http_get = good_services()
+    n8n, litellm, vectordb, http_get = good_services()
     litellm.embed_base64 = ok(value)
-    results = run_checks(settings, store, n8n, litellm, qdrant, http_get)
+    results = run_checks(settings, store, n8n, litellm, vectordb, http_get)
     return next(r for r in results if r.name == "embedding embed-a (base64, as n8n requests it)")
 
 
@@ -90,35 +90,35 @@ def test_base64_embedding_check_fails_on_wrong_length(ctx):
 
 def test_no_chat_model_configured_fails(ctx):
     settings, store = ctx
-    n8n, litellm, qdrant, http_get = good_services()
+    n8n, litellm, vectordb, http_get = good_services()
     litellm.chat_models = ok([])
-    results = run_checks(settings, store, n8n, litellm, qdrant, http_get)
+    results = run_checks(settings, store, n8n, litellm, vectordb, http_get)
     assert not next(r for r in results if r.name.startswith("chat ")).ok
 
 
 def test_every_chat_model_gets_its_own_result(ctx):
     settings, store = ctx
-    n8n, litellm, qdrant, http_get = good_services()
+    n8n, litellm, vectordb, http_get = good_services()
     litellm.chat_models = ok(["gpt-x", "gpt-y"])
     answered = []
     litellm.chat = lambda key, model, prompt: answered.append(model) or "ok"
-    results = run_checks(settings, store, n8n, litellm, qdrant, http_get)
+    results = run_checks(settings, store, n8n, litellm, vectordb, http_get)
     names = [r.name for r in results]
-    assert "chat gpt-x via uni API" in names and "chat gpt-y via uni API" in names
+    assert "chat gpt-x" in names and "chat gpt-y" in names
     assert answered[:2] == ["gpt-x", "gpt-y"]
 
 
 def test_one_failing_chat_model_does_not_hide_the_others(ctx):
     settings, store = ctx
-    n8n, litellm, qdrant, http_get = good_services()
+    n8n, litellm, vectordb, http_get = good_services()
     litellm.chat_models = ok(["gpt-x", "gpt-y"])
     def chat(key, model, prompt):
         if model == "gpt-x":
             raise RuntimeError("down")
         return "ok"
     litellm.chat = chat
-    by_name = {r.name: r for r in run_checks(settings, store, n8n, litellm, qdrant, http_get)}
-    assert not by_name["chat gpt-x via uni API"].ok and by_name["chat gpt-y via uni API"].ok
+    by_name = {r.name: r for r in run_checks(settings, store, n8n, litellm, vectordb, http_get)}
+    assert not by_name["chat gpt-x"].ok and by_name["chat gpt-y"].ok
 
 
 def test_run_load_reports_each_account_and_summary(ctx):
@@ -166,9 +166,9 @@ def test_run_load_reports_one_failed_embed(ctx):
 
 def test_ollama_models_match_tags(ctx):
     settings, store = ctx
-    n8n, litellm, qdrant, _ = good_services()
+    n8n, litellm, vectordb, _ = good_services()
     http_get = lambda url: (200, '{"models":[{"name":"bge-m3:567m"},{"name":"nomic-embed-text:latest"}]}')
-    results = run_checks(settings, store, n8n, litellm, qdrant, http_get)
+    results = run_checks(settings, store, n8n, litellm, vectordb, http_get)
     # "bge-m3" is installed only as bge-m3:567m, which is not the default tag, so it counts as missing
     failed = {r.name: r.detail for r in results if not r.ok}
     assert "bge-m3" in failed["ollama models"] and "nomic" not in failed["ollama models"]
@@ -238,12 +238,14 @@ def rag_check(ctx, runs=None, fail_state=None, pages=None):
     driver = FakeDriver(runs or good_runs(), fail_state)
     provisioner = Stub(reset=lambda names: events.append(("reset", tuple(names))))
     n8n = lambda: Stub(login=lambda email, password: events.append(("login", email)))
-    qdrant = Stub(sources=lambda coll: ALL_DOCS if driver.state == "naive"
-                  else ALL_DOCS - STALE_DOCS)
+    def sources(schema):
+        events.append(("sources", schema))
+        return ALL_DOCS if driver.state == "naive" else ALL_DOCS - STALE_DOCS
+    vectordb = Stub(sources=sources)
     pages = pages or {"/webhook/ragcheck/chunks": (200, "<h1>Chunk inspector</h1>"),
                       "/webhook/ragcheck/results": (200, "<h1>Evaluation results</h1>")}
     http_get = lambda url: pages[url.removeprefix(settings.n8n_url)]
-    results, summary = run_rag_check(settings, store, n8n, provisioner, qdrant, http_get, driver=driver)
+    results, summary = run_rag_check(settings, store, n8n, provisioner, vectordb, http_get, driver=driver)
     return results, summary, events, driver
 
 
@@ -264,6 +266,7 @@ def test_rag_check_resets_first_and_last(ctx):
     _, _, events, _ = rag_check(ctx)
     assert events[0] == ("reset", ("ragcheck",)) and events[-1] == ("reset", ("ragcheck",))
     assert ("login", "ragcheck@lab.local") in events
+    assert ("sources", "ragcheck") in events  # queried by schema, not by table
 
 
 def test_rag_check_fails_when_q05_hits_naive(ctx):
@@ -344,3 +347,145 @@ def test_docs_without_stale_glob_matches_stale_docs():
     globs = pattern.strip("{}").split(",")
     survivors = {d for d in RAG_DOCS if any(fnmatch.fnmatch(d, g) for g in globs)}
     assert survivors == RAG_DOCS - STALE_DOCS
+
+
+# ---- check --share: 06 end to end, then parallel local-chat questions
+
+
+class ShareDriver:
+    WF_ASK = "06 Ask the Excel"
+
+    def __init__(self, output="Das Maskottchen ist der Steinbock Bruno.", fail=None):
+        self.output, self.fail, self.runs = output, fail, []
+
+    def run(self, session, name, trigger="Start", timeout=1800, sleep=None):
+        if self.fail:
+            raise rag.RagError(self.fail)
+        self.runs.append((name, trigger, timeout))
+        return "E1"
+
+    def node_output(self, session, execution_id, node):
+        assert (execution_id, node) == ("E1", "Agent")
+        return {"output": self.output}
+
+
+def share(ctx, driver, litellm=None):
+    settings, store = ctx
+    n8n, good_litellm, _, _ = good_services()
+    return run_share_check(settings, store, n8n, litellm or good_litellm, driver=driver)
+
+
+def test_share_check_green_when_06_answers_from_the_file_and_parallel_chat_works(ctx):
+    driver = ShareDriver()
+    answer, parallel = share(ctx, driver)
+    assert answer.ok and not answer.warn and "Bruno" in answer.detail
+    assert driver.runs == [("06 Ask the Excel", "Start", 180)]
+    assert parallel.ok and "8 parallel" in parallel.detail
+
+
+def test_share_check_a_failed_06_run_is_a_red_line_and_the_parallel_check_still_runs(ctx):
+    answer, parallel = share(ctx, ShareDriver(fail="Read Excel: file not found"))
+    assert not answer.ok and "file not found" in answer.detail
+    assert parallel.ok
+
+
+def test_share_check_an_answer_without_the_fact_only_warns(ctx):
+    answer, _ = share(ctx, ShareDriver(output="Das weiß ich nicht."))
+    assert answer.ok and answer.warn and "Bruno" in answer.detail
+
+
+def test_share_check_parallel_uses_the_local_model_and_eight_different_keys(ctx):
+    settings, _ = ctx
+    calls = []
+    def chat(key, model, prompt):
+        calls.append((key, model))
+        return "ok"
+    litellm = Stub(chat=chat)
+    share(ctx, ShareDriver(), litellm)
+    assert len(calls) == 8 and len({k for k, _ in calls}) == 8
+    assert {m for _, m in calls} == {settings.local_chat_model}
+
+
+def test_share_check_parallel_reports_failures(ctx):
+    def chat(key, model, prompt):
+        raise RuntimeError("ollama down")
+    _, parallel = share(ctx, ShareDriver(), Stub(chat=chat))
+    assert not parallel.ok and "8 failed" in parallel.detail and "ollama down" in parallel.detail
+
+
+# ---- check --stress: 8 students at once through index, evaluate and 06
+
+
+class StressSession:
+    def __init__(self, driver):
+        self.driver, self.email = driver, None
+
+    def login(self, email, password):
+        self.email = email
+
+
+class StressDriver:
+    WF_INDEX, WF_EVALUATE, WF_ASK = "01 Index documents", "04 Evaluate", "06 Ask the Excel"
+
+    def __init__(self, fail_for=()):
+        self.fail_for, self.calls = set(fail_for), []
+
+    def run(self, session, name, trigger="Start", timeout=1800, sleep=None):
+        self.calls.append((session.email, name, trigger))
+        if (session.email, name) in self.fail_for:
+            raise rag.RagError(f"{name} error: boom")
+        return "E1"
+
+
+class RecordingProvisioner:
+    def __init__(self):
+        self.reset_calls = []
+
+    def reset(self, names):
+        self.reset_calls.append(list(names))
+
+
+def stress(ctx, driver, users=8, asks=3):
+    settings, store = ctx
+    prov = RecordingProvisioner()
+    factory = lambda: StressSession(driver)
+    return run_stress_check(settings, store, factory, prov, driver=driver, users=users, asks=asks), prov
+
+
+def test_stress_runs_the_three_phases_for_eight_students_and_never_touches_ragcheck(ctx):
+    driver = StressDriver()
+    results, prov = stress(ctx, driver)
+    assert [r.name for r in results] == ["stress: 01 Index documents (8 users)",
+                                         "stress: 04 Evaluate, 9 questions each (8 users)",
+                                         "stress: 06 Ask the Excel x3 (8 users)"]
+    assert all(r.ok for r in results), [r.detail for r in results]
+    emails = {c[0] for c in driver.calls}
+    assert len(emails) == 8 and not any(e.startswith("ragcheck") for e in emails)
+    per_workflow = {w: sum(1 for c in driver.calls if c[1] == w) for w in ("01 Index documents", "04 Evaluate", "06 Ask the Excel")}
+    assert per_workflow == {"01 Index documents": 8, "04 Evaluate": 8, "06 Ask the Excel": 24}
+    assert all(c[2] == "Start" for c in driver.calls if c[1] == "06 Ask the Excel")
+
+
+def test_stress_resets_exactly_the_accounts_it_used_even_when_a_phase_fails(ctx):
+    _, store = ctx
+    first = store.accounts()[0]
+    driver = StressDriver(fail_for={(first.email, "01 Index documents")})
+    results, prov = stress(ctx, driver)
+    assert not results[0].ok and "1 failed" in results[0].detail and "boom" in results[0].detail
+    assert results[1].ok and results[2].ok  # the other phases still run
+    assert len(prov.reset_calls) == 1 and len(prov.reset_calls[0]) == 8 and "ragcheck" not in prov.reset_calls[0]
+
+
+def test_stress_a_worker_that_cannot_log_in_is_a_failure_not_a_crash(ctx):
+    class BadSession(StressSession):
+        def login(self, email, password):
+            raise RuntimeError("429 rate limited")
+    settings, store = ctx
+    results = run_stress_check(settings, store, lambda: BadSession(StressDriver()), RecordingProvisioner(),
+                               driver=StressDriver())
+    assert all(not r.ok and "8 failed" in r.detail for r in results)
+
+
+def test_stress_detail_reports_timings(ctx):
+    results, _ = stress(ctx, StressDriver())
+    assert "median" in results[0].detail and "max" in results[0].detail

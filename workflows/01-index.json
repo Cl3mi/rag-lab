@@ -15,28 +15,21 @@
     {
       "id": "c0a1e3f0-0000-4000-8000-000000000102",
       "name": "Clear collection",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.5,
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
       "position": [
         220,
         0
       ],
       "executeOnce": true,
+      "alwaysOutputData": true,
       "parameters": {
-        "method": "DELETE",
-        "url": "__QDRANT_URL__/collections/__COLLECTION__",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "qdrantApi",
-        "options": {
-          "response": {
-            "response": {
-              "neverError": true
-            }
-          }
-        }
+        "operation": "executeQuery",
+        "query": "DROP TABLE IF EXISTS \"__TABLE__\"",
+        "options": {}
       },
       "credentials": {
-        "qdrantApi": {
+        "postgres": {
           "id": "__VECTOR_DB_CRED_ID__",
           "name": "Vector DB"
         }
@@ -270,8 +263,8 @@
     },
     {
       "id": "c0a1e3f0-0000-4000-8000-000000000113",
-      "name": "Store in Qdrant",
-      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "name": "Store in pgvector",
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePGVector",
       "typeVersion": 1.4,
       "position": [
         2020,
@@ -279,15 +272,11 @@
       ],
       "parameters": {
         "mode": "insert",
-        "qdrantCollection": {
-          "__rl": true,
-          "value": "__COLLECTION__",
-          "mode": "id"
-        },
+        "tableName": "__TABLE__",
         "options": {}
       },
       "credentials": {
-        "qdrantApi": {
+        "postgres": {
           "id": "__VECTOR_DB_CRED_ID__",
           "name": "Vector DB"
         }
@@ -367,7 +356,7 @@
         -560
       ],
       "parameters": {
-        "content": "## 📥 01 Index documents (__ACCOUNT__)\nReads the documents, turns them into text, cuts the text into chunks (800 characters, 100 overlap) and stores them with their embeddings in Qdrant (collection `__COLLECTION__`).\n\nClick **Execute workflow**. Every run starts from an empty collection.\n\nThe grey nodes are **fixes**, switched off. Switch one on (select it, press **D**), run again and compare in the chunk inspector and with **04 Evaluate**.",
+        "content": "## 📥 01 Index documents (__ACCOUNT__)\nReads the documents, turns them into text, cuts the text into chunks (800 characters, 100 overlap) and stores them with their embeddings in the vector database (table `__TABLE__`).\n\nClick **Execute workflow**. Every run starts from an empty table.\n\nThe grey nodes are **fixes**, switched off. Switch one on (select it, press **D**), run again and compare in the chunk inspector and with **04 Evaluate**.",
         "width": 500,
         "height": 280
       }
@@ -382,7 +371,7 @@
         -260
       ],
       "parameters": {
-        "content": "### 🔗 Links\n[Chunk inspector](/webhook/__ACCOUNT__/chunks) – what is stored in Qdrant\n\n[Evaluation results](/webhook/__ACCOUNT__/results) – scores of your 04 Evaluate runs",
+        "content": "### 🔗 Links\n[Chunk inspector](/webhook/__ACCOUNT__/chunks) – what is stored in the vector database\n\n[Evaluation results](/webhook/__ACCOUNT__/results) – scores of your 04 Evaluate runs",
         "width": 500,
         "height": 140
       }
@@ -472,7 +461,7 @@
         560
       ],
       "parameters": {
-        "content": "### ⚠️ Embedding model\nThis model must be the same as in **02 Chat → Embed question**. Vectors from different models cannot be compared: retrieval returns unrelated chunks (or Qdrant rejects vectors of a different size).",
+        "content": "### ⚠️ Embedding model\nThis model must be the same as in **02 Chat → Embed question**. Vectors from different models cannot be compared: retrieval returns unrelated chunks (or the vector database rejects vectors of a different size).",
         "width": 420,
         "height": 220,
         "color": "3"
@@ -579,7 +568,7 @@
       "main": [
         [
           {
-            "node": "Store in Qdrant",
+            "node": "Store in pgvector",
             "type": "main",
             "index": 0
           }
@@ -612,7 +601,7 @@
       "main": [
         [
           {
-            "node": "Store in Qdrant",
+            "node": "Store in pgvector",
             "type": "main",
             "index": 0
           }
@@ -623,7 +612,7 @@
       "ai_embedding": [
         [
           {
-            "node": "Store in Qdrant",
+            "node": "Store in pgvector",
             "type": "ai_embedding",
             "index": 0
           }
@@ -634,7 +623,7 @@
       "ai_document": [
         [
           {
-            "node": "Store in Qdrant",
+            "node": "Store in pgvector",
             "type": "ai_document",
             "index": 0
           }

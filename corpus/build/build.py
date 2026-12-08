@@ -7,7 +7,7 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from render_legacy import render_legacy_pdf
 from render_weasy import render_pdf
-from render_workbook import render_workbook
+from render_workbook import render_facts, render_workbook
 
 FILES = (
     "Mitarbeiterhandbuch_2025.pdf",
@@ -17,6 +17,7 @@ FILES = (
     "IT-Leitfaden_2025.pdf",
     "IT-Leitfaden_2021.pdf",
     "Projekt-Wissensdatenbank.xlsx",
+    "Mitarbeiter-Fakten.xlsx",
 )
 HANDBOOK_HEADER = "MCIT Consulting GmbH · Mitarbeiterhandbuch · INTERN – VERTRAULICH"
 TRAVEL_HEADER = "MCIT Consulting GmbH · Reisekosten-Richtlinie · INTERN – VERTRAULICH"
@@ -51,6 +52,9 @@ def build_all(src: Path, out: Path) -> list[Path]:
 
     data = yaml.safe_load((src / "05-wissensdatenbank.yaml").read_text(encoding="utf-8"))
     built.append(render_workbook(data, out / "Projekt-Wissensdatenbank.xlsx"))
+
+    facts = yaml.safe_load((src / "06-mitarbeiter-fakten.yaml").read_text(encoding="utf-8"))
+    built.append(render_facts(facts, out / "Mitarbeiter-Fakten.xlsx"))
     return built
 
 

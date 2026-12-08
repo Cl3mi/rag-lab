@@ -71,30 +71,23 @@
     {
       "id": "c0a1e3f0-0000-4000-8000-000000000205",
       "name": "Search",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.5,
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
       "position": [
         660,
         0
       ],
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
       "parameters": {
-        "method": "POST",
-        "url": "__QDRANT_URL__/collections/__COLLECTION__/points/search",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "qdrantApi",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ { vector: $json.data[0].embedding, limit: 5, with_payload: true } }}",
+        "operation": "executeQuery",
+        "query": "SELECT text AS content, metadata, 1 - (embedding <=> $1::vector) AS score FROM \"__TABLE__\" ORDER BY embedding <=> $1::vector LIMIT 5",
         "options": {
-          "response": {
-            "response": {
-              "neverError": true
-            }
-          }
+          "queryReplacement": "={{ [JSON.stringify($json.data[0].embedding)] }}"
         }
       },
       "credentials": {
-        "qdrantApi": {
+        "postgres": {
           "id": "__VECTOR_DB_CRED_ID__",
           "name": "Vector DB"
         }
@@ -238,7 +231,7 @@
         -600
       ],
       "parameters": {
-        "content": "## 💬 02 Chat (__ACCOUNT__)\nAnswers a question from your documents: embeds the question, searches Qdrant (collection `__COLLECTION__`) for the 5 most similar chunks and lets the LLM answer from them. Below the answer, **📎 Quellen** lists the chunks it was given.\n\nRun **01 Index documents** first. Then click **Open chat** and ask a question. Use Open chat – Execute workflow here starts without a question.\n\nThe grey nodes are **fixes**, switched off. Switch one on (select it, press **D**) and **save**: 04 Evaluate runs the saved version.",
+        "content": "## 💬 02 Chat (__ACCOUNT__)\nAnswers a question from your documents: embeds the question, searches the vector database (table `__TABLE__`) for the 5 most similar chunks and lets the LLM answer from them. Below the answer, **📎 Quellen** lists the chunks it was given.\n\nRun **01 Index documents** first. Then click **Open chat** and ask a question. Use Open chat – Execute workflow here starts without a question.\n\nThe grey nodes are **fixes**, switched off. Switch one on (select it, press **D**) and **save**: 04 Evaluate runs the saved version.",
         "width": 500,
         "height": 340
       }
@@ -253,7 +246,7 @@
         -240
       ],
       "parameters": {
-        "content": "### 🔗 Links\n[Chunk inspector](/webhook/__ACCOUNT__/chunks) – what is stored in Qdrant\n\n[Evaluation results](/webhook/__ACCOUNT__/results) – scores of your 04 Evaluate runs",
+        "content": "### 🔗 Links\n[Chunk inspector](/webhook/__ACCOUNT__/chunks) – what is stored in the vector database\n\n[Evaluation results](/webhook/__ACCOUNT__/results) – scores of your 04 Evaluate runs",
         "width": 500,
         "height": 140
       }
@@ -283,7 +276,7 @@
         180
       ],
       "parameters": {
-        "content": "### ⚠️ Embedding model\nThis model must be the same as in **01 Index documents → Embeddings**. Vectors from different models cannot be compared: retrieval returns unrelated chunks (or Qdrant rejects vectors of a different size).",
+        "content": "### ⚠️ Embedding model\nThis model must be the same as in **01 Index documents → Embeddings**. Vectors from different models cannot be compared: retrieval returns unrelated chunks (or the vector database rejects vectors of a different size).",
         "width": 300,
         "height": 220,
         "color": "3"

@@ -23,6 +23,13 @@ model_list:
     model_info:
       mode: embedding
 
+  # Workflow 06's model: mocked in dev mode like the other chat model.
+  - model_name: local-chat
+    litellm_params:
+      model: openai/local-chat
+      api_key: not-needed
+      mock_response: "Dies ist eine Testantwort aus dem Dev-Modus."
+
 litellm_settings:
   drop_params: true
 

@@ -7,6 +7,7 @@ from .provision import TABLE_RUNS, WF_CHAT
 
 WF_INDEX = "01 Index documents"
 WF_EVALUATE = "04 Evaluate"
+WF_ASK = "06 Ask the Excel"
 INDEX_FIXES = ("Remove boilerplate", "Format fix", "Rows as records", "Use Docling")
 CHAT_FIXES = ("Score threshold", "Strict prompt")
 DOCS_ALL = "/lab/docs/*"
@@ -89,3 +90,13 @@ def latest_run(session) -> dict:
         raise RagError("no evaluation run saved")
     run_ = max(rows, key=lambda r: str(r["run_at"]))
     return {**run_, "details": json.loads(run_["details"])}
+
+
+def node_output(session, execution_id: str, node: str) -> dict:
+    """The first output item (json) of a node in a finished execution, e.g. the Agent's {"output": ...}."""
+    execution = session.get_execution(execution_id)
+    result = parse(execution["data"]).get("resultData", {}) if execution.get("data") else {}
+    try:
+        return result["runData"][node][0]["data"]["main"][0][0]["json"]
+    except (KeyError, IndexError, TypeError):
+        raise RagError(f'execution {execution_id}: no output from node "{node}"') from None

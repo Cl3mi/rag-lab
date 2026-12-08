@@ -1,0 +1,10 @@
+# Mitarbeiter-Fakten: five facts for the "Ask the Excel" demo. Consistent with ueber-uns.md; the mascot is invented
+# on purpose, so a correct answer proves the sheet was read (no model can know it).
+sheet: Fakten
+columns: [Thema, Fakt]
+rows:
+  - [Gründung, Die MCIT Consulting GmbH wurde 2009 in Innsbruck gegründet.]
+  - [Standorte, "Hauptsitz ist Innsbruck, ein weiterer Standort ist Wien."]
+  - [Mitarbeitende, Die MCIT Consulting GmbH hat rund 120 Mitarbeitende.]
+  - [Kunden, Wir beraten mittelständische Unternehmen in Österreich bei IT- und Managementfragen.]
+  - [Maskottchen, "Das Firmenmaskottchen ist der Steinbock Bruno."]

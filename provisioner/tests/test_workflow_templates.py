@@ -14,9 +14,10 @@ if not GOLDEN.exists():  # inside the container, the golden set is mounted at /g
     GOLDEN = Path("/golden-set.yaml")
 
 VALUES = {"__LAB_AI_CRED_ID__": "c1", "__VECTOR_DB_CRED_ID__": "c2", "__COLLECTION__": "student03",
-          "__ACCOUNT__": "student03", "__LITELLM_URL__": "http://litellm:4000", "__QDRANT_URL__": "http://qdrant:6333",
+          "__ACCOUNT__": "student03", "__LITELLM_URL__": "http://litellm:4000", "__TABLE__": "chunks",
           "__EMBED_MODEL__": "embed-bge-m3", "__CHAT_MODEL__": "uni-gpt", "__DOCLING_URL__": "http://docling:5001",
-          "__RUNS_TABLE_ID__": "t1", "__CHAT_WORKFLOW_ID__": "w2", "__GOLDEN_SET__": "[]"}
+          "__RUNS_TABLE_ID__": "t1", "__CHAT_WORKFLOW_ID__": "w2", "__GOLDEN_SET__": "[]",
+          "__LOCAL_CHAT_MODEL__": "local-chat"}
 
 
 def workflows():
@@ -46,8 +47,8 @@ def test_index_always_on_nodes_are_enabled():
 def test_index_reads_all_documents_and_uses_the_account_collection():
     n = nodes("01 Index documents")
     assert "/lab/docs/*" in json.dumps(n["Read files"]["parameters"])
-    assert "student03" in json.dumps(n["Store in Qdrant"]["parameters"])
-    assert "student03" in json.dumps(n["Clear collection"]["parameters"])
+    assert n["Store in pgvector"]["parameters"]["tableName"] == "chunks"
+    assert 'DROP TABLE IF EXISTS "chunks"' in n["Clear collection"]["parameters"]["query"]
 
 
 def test_index_wiring_order():
@@ -81,8 +82,8 @@ def test_chat_uses_the_account_models_and_collection():
     n = nodes("02 Chat")
     assert "embed-bge-m3" in n["Embed question"]["parameters"]["jsonBody"]
     assert "uni-gpt" in n["LLM"]["parameters"]["jsonBody"]
-    assert "student03" in n["Search"]["parameters"]["url"]
-    assert "limit: 5" in n["Search"]["parameters"]["jsonBody"]
+    q = n["Search"]["parameters"]["query"]
+    assert '"chunks"' in q and "<=>" in q and "LIMIT 5" in q
 
 
 def test_chat_strict_prompt_keeps_the_other_fields():
@@ -117,8 +118,8 @@ def test_page_workflows_are_webhooks_without_sub_workflows(name, slug):
 
 def test_chunks_page_reads_the_account_collection():
     read = nodes("03 Chunk inspector")["Read chunks"]
-    assert "collections/student03/points/scroll" in read["parameters"]["url"]
-    assert read["parameters"]["options"]["response"]["response"]["neverError"] is True
+    assert '"chunks"' in read["parameters"]["query"]
+    assert read["onError"] == "continueRegularOutput" and read["alwaysOutputData"] is True
 
 
 def test_results_page_reads_the_runs_table_and_survives_an_empty_table():
@@ -221,8 +222,8 @@ def test_index_has_the_vector_store_sub_connections():
     conns = workflows()["01 Index documents"]["connections"]
     kinds = {kind for out in conns.values() for kind in out}
     assert {"ai_embedding", "ai_document", "ai_textSplitter"} <= kinds
-    assert conns["Embeddings"]["ai_embedding"][0][0]["node"] == "Store in Qdrant"
-    assert conns["Data loader"]["ai_document"][0][0]["node"] == "Store in Qdrant"
+    assert conns["Embeddings"]["ai_embedding"][0][0]["node"] == "Store in pgvector"
+    assert conns["Data loader"]["ai_document"][0][0]["node"] == "Store in pgvector"
     assert conns["Text splitter"]["ai_textSplitter"][0][0]["node"] == "Data loader"
 
 
@@ -234,8 +235,18 @@ def test_score_threshold_note_matches_the_filter_value():
 
 
 def test_chat_search_does_not_error_on_a_missing_collection():
-    opts = nodes("02 Chat")["Search"]["parameters"]["options"]
-    assert opts["response"]["response"]["neverError"] is True
+    search = nodes("02 Chat")["Search"]
+    assert search["onError"] == "continueRegularOutput" and search["alwaysOutputData"] is True
+
+
+def test_no_workflow_mentions_qdrant():
+    for name, wf in workflows().items():
+        assert "qdrant" not in json.dumps(wf).lower(), name
+
+
+def test_chat_search_passes_the_embedding_as_a_single_array_element():
+    repl = nodes("02 Chat")["Search"]["parameters"]["options"]["queryReplacement"]
+    assert repl.startswith("={{ [") and "JSON.stringify" in repl
 
 
 def overlaps(note, node):
@@ -266,3 +277,48 @@ def test_pages_wire_in_the_clippy_helper():
     for name in ("03 Chunk inspector", "05 Results"):
         code = nodes(name)["Build page"]["parameters"]["jsCode"]
         assert 'class="clippy"' in code and "clippy-pin" in code, name
+
+
+# ---- 06 Ask the Excel (spec section C)
+
+ASK = "06 Ask the Excel"
+
+
+def test_ask_the_excel_reads_only_the_shared_file():
+    ns = nodes(ASK)
+    read = ns["Read Excel"]
+    assert read["parameters"]["fileSelector"] == "/lab/share/Mitarbeiter-Fakten.xlsx"
+    assert read.get("executeOnce") is True
+    assert "/lab/docs" not in json.dumps(workflows()[ASK])  # never indexed with the RAG documents
+
+
+def test_ask_the_excel_both_triggers_feed_the_question():
+    conns = workflows()[ASK]["connections"]
+    assert [t["node"] for t in conns["Chat"]["main"][0]] == ["Question"]
+    assert [t["node"] for t in conns["Start"]["main"][0]] == ["Question"]
+    chain = ["Question", "Read Excel", "Excel to rows", "Facts", "Agent"]
+    for a, b in zip(chain, chain[1:]):
+        assert [t["node"] for t in conns[a]["main"][0]] == [b]
+
+
+def test_ask_the_excel_agent_uses_the_local_model_deterministically():
+    wf = workflows()[ASK]
+    ns = nodes(ASK)
+    link = wf["connections"]["Local LLM"]["ai_languageModel"][0][0]
+    assert link["node"] == "Agent"
+    llm = ns["Local LLM"]
+    assert llm["typeVersion"] == 1.2  # 1.3 defaults to the Responses API, which LiteLLM/Ollama do not serve
+    assert llm["parameters"]["model"]["value"] == "local-chat"
+    assert llm["parameters"]["options"]["temperature"] == 0
+    assert llm["credentials"]["openAiApi"]["id"] == "c1"
+    agent = ns["Agent"]
+    assert agent["retryOnFail"] is True and agent["maxTries"] == 3
+    system = agent["parameters"]["options"]["systemMessage"]
+    assert "Das weiß ich nicht" in system and "{{ $json.facts }}" in system
+
+
+def test_ask_the_excel_local_model_name_comes_from_the_setting():
+    values = {**VALUES, "__LOCAL_CHAT_MODEL__": "lc2", **load_code(ROOT)}
+    wf = next(render(text, values) for _, text in load_templates(ROOT) if '"06 Ask the Excel"' in text)
+    llm = next(n for n in wf["nodes"] if n["name"] == "Local LLM")
+    assert llm["parameters"]["model"]["value"] == "lc2"

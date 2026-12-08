@@ -27,10 +27,27 @@ class Account:
     password: str
     n8n_user_id: str | None = None
     litellm_key: str | None = None
+    pg_password: str | None = None
 
     @property
     def collection(self) -> str:
         return self.name
+
+    @property
+    def pg_role(self) -> str:
+        """The account's own Postgres login role."""
+        return f"vec_{self.name}"
+
+    @property
+    def schema(self) -> str:
+        """The account's schema in the vectors database (owned by pg_role)."""
+        return self.name
+
+    @property
+    def table(self) -> str:
+        """The unqualified vector table name; search_path resolves it into the account's schema
+        (created by n8n's PGVector node on first insert)."""
+        return "chunks"
 
     @property
     def display_name(self) -> tuple[str, str]:

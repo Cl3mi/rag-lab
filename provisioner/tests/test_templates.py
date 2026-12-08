@@ -40,7 +40,7 @@ def test_shipped_connection_test_template_renders():
     if not path.exists():  # inside the container, workflows/ is mounted at /workflows
         path = Path("/workflows/00-connection-test.json")
     values = {"__LAB_AI_CRED_ID__": "c1", "__VECTOR_DB_CRED_ID__": "c2", "__COLLECTION__": "s", "__ACCOUNT__": "s",
-              "__LITELLM_URL__": "http://litellm:4000", "__QDRANT_URL__": "http://qdrant:6333",
+              "__LITELLM_URL__": "http://litellm:4000", "__TABLE__": "chunks",
               "__EMBED_MODEL__": "embed-bge-m3"}
     wf = render(path.read_text(), values)
     assert wf["name"] == "00 Connection test"

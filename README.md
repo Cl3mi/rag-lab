@@ -32,7 +32,7 @@ nano litellm/config.yaml      # see "Uni API setup"
   workflow here fails at the first credential node and n8n redacts the output ("credential you don't have access to").
   **To demo or test the lab, log in with a student or tutor account** (e.g. `tutor01`), where everything is visible.
 - **Students** log in at the tower address with the **email** on their card (`studentXX@lab.local`), not a username.
-  First step on any account: run **01 Index** once, then open **02 Chat** (02 needs the collection 01 builds).
+  First step on any account: run **01 Index** once, then open **02 Chat** (02 needs the table 01 builds).
 
 In `gpu` mode the first `./setup.sh` creates `.env`, fills in all secrets and `LAB_HOST`, and then stops with an error
 because `UNI_API_BASE` / `UNI_API_KEY` / `UNI_CLIENT_ID` are empty (starts nothing). That is expected:
@@ -89,6 +89,26 @@ printed password (and deletes that student's work).
 | 5 logins per minute per email | Several quick logins as the same account give "too many requests". Wait a minute. |
 | 10 invitations per 5 minutes | After a lost state file, `setup.sh` may pause up to about 5 minutes. It prints the wait. |
 
+## Installing on the tower and the hardware test
+
+```bash
+git pull                      # master; on a fresh tower: git clone git@github.com:Cl3mi/rag-lab.git rag-lab
+docker compose down           # only when an older version is running (frees the old Qdrant containers)
+./setup.sh                    # builds the pgvector image, pulls qwen2.5:3b, adds it to an old .env, creates workflow 06
+./reset.sh --all              # once, when upgrading: the old workflows are Qdrant-era (setup prints !! lines)
+./tower-test.sh --stress      # the whole hardware test, about 15-25 minutes
+```
+
+`./tower-test.sh` checks, in order: preflight (`LAB_MODE=gpu`, GPUs, the three Ollama models), `./check.sh`
+(services, GPUs, embeddings, every account), `--share` (workflow 06 end to end with the real local model),
+`--load` (10 parallel embed + chat requests), `--rag` (retrieval regression: naive 2/8 → fixed 8/8) and, with
+`--stress`, **8 students at once**: all index the documents (Docling + embeddings + pgvector), all run 04 Evaluate
+(9 questions each through 02 and the LLM), all ask 06 three times. It reports median/max time per phase, the GPU
+memory and utilisation peaks, and whether all three Ollama models stayed resident. The stress test resets
+`student01-08` when it is done. Everything is logged to `state/tower-test-<time>.log`; exit code 0 = ready.
+With the real uni model the WARN lines of `--rag` (correctness, q09) should disappear. Run it **in `gpu` mode** on the
+tower (`./setup.sh` without `--dev`/`--cpu`); dev mode mocks the models and proves nothing about the hardware.
+
 ## Test day (days before the lecture, in the lecture room)
 
 1. Connect the tower to the student LAN. Pick the address on the student LAN: `./show-access.sh --ip <address> --apply`.
@@ -129,7 +149,7 @@ Pick an address outside the router's DHCP range (see the router admin page).
 | Do the RAG workflows still work end to end? | `./check.sh --rag` |
 | Is everything OK? | `./check.sh` |
 | Rebuild the document corpus (only after changing `corpus/`) | `./corpus/build.sh` (needs the running stack) |
-| Look at the vector database | `http://<tower>:6333/dashboard` (API key: `QDRANT_API_KEY` in `.env`) |
+| Look at the vector database | Adminer at `http://localhost:8081` on the tower: system *PostgreSQL*, server `postgres`, user `lab`, password `POSTGRES_PASSWORD` from `.env`, database `vectors`, one schema per account (`<account>.chunks`) |
 
 `show-access.sh` options:
 
@@ -150,21 +170,38 @@ questions with instructor notes. Details: `docs/superpowers/specs/2026-11-24-doc
 
 ## RAG workflows
 
-Every account gets six workflows (details: `docs/superpowers/specs/2026-11-24-rag-workflows-design.md`):
+Every account gets seven workflows (details: `docs/superpowers/specs/2026-11-24-rag-workflows-design.md`):
 
 | Workflow | What it is |
 |---|---|
 | 00 Connection test | Checks the account's credentials |
-| 01 Index documents | Reads `/lab/docs`, extracts, chunks, embeds into the account's Qdrant collection (cleared on every run) |
+| 01 Index documents | Reads `/lab/docs`, extracts, chunks, embeds into the account's vector table (`<account>.chunks`, dropped on every run) |
 | 02 Chat | Chat with the documents; the answer lists its sources ("📎 Quellen") |
 | 03 Chunk inspector | Page `http://<tower>/webhook/<account>/chunks`: what is stored, boilerplate in red |
 | 04 Evaluate | Runs the 9 golden questions through 02 Chat and saves a labelled run |
 | 05 Results | Page `http://<tower>/webhook/<account>/results`: all runs and the latest run per question |
+| 06 Ask the Excel | Separate from the RAG loop: an agent answers questions about one shared Excel file with a local model (see below) |
 
 The workflows start **naive**. Fixes are deactivated nodes; students select one and press `D`, then re-index (01) and
 re-evaluate (04, after changing the run label). 01: *Remove boilerplate*, *Format fix*, *Rows as records*, *Use Docling*.
 02: *Score threshold* (0.55), *Strict prompt*. The page URLs are also on the handout cards. The hidden account
-`ragcheck` is used only by `./check.sh --rag` and never appears on the cards.
+`ragcheck` is used only by `./check.sh --rag` and `--share` and never appears on the cards.
+
+### Shared file and local model (workflow 06)
+
+`lab/share/Mitarbeiter-Fakten.xlsx` (five facts about the company, one per row, columns `Thema` and `Fakt`) is mounted
+read-only into n8n at `/lab/share`, so every student reads **the same file**: edit it once on the tower and the next
+question of every student already sees the change. It is separate from `lab/docs`, so 01 never indexes it and the RAG
+numbers stay the same. `corpus/build.sh` regenerates it (`corpus/src/06-mitarbeiter-fakten.yaml`); one fact, the
+mascot, is invented so a correct answer proves the sheet was read.
+
+06 reads the sheet, turns the rows into plain text and hands them to an n8n **AI Agent** together with the question; no
+chunking, no embeddings. The agent's model is `local-chat` (`qwen2.5:3b` on the tower GPU through LiteLLM and Ollama,
+mocked in dev mode), which keeps working without the university API. `./setup.sh` pulls and warms the model; Ollama
+keeps all three models resident (`OLLAMA_MAX_LOADED_MODELS=4`, 4k context, 10 parallel requests).
+`./check.sh --share` runs 06 as `ragcheck` and asks `local-chat` eight questions at once. An existing lab only needs
+`docker compose up -d` (for the new mount) and `./setup.sh` (adds 06, no reset). Changing the file's columns breaks 06
+on purpose with an error naming the file; Nextcloud or Google Drive are not part of the lab.
 
 ## Running the lecture
 
@@ -220,8 +257,12 @@ top-1 metric.
 
 ## Known limitations
 
-- **Shared Qdrant key.** All accounts use one Qdrant API key, so a technically skilled student could delete another
-  student's index through an HTTP Request node. Fix: `./reset.sh <account>` for the affected account, then re-index.
+- **Vector database access.** Each account has its own database role (`vec_<account>`) and schema in a separate
+  `vectors` database. A student can edit the SQL in the Postgres nodes, but only reaches their own schema: not n8n's or
+  LiteLLM's databases, not other accounts' tables, and no shell access via `COPY … PROGRAM`. `./reset.sh <account>`
+  recreates the role, schema and credential.
+- **Upgrading an existing lab.** Workflows created before the Qdrant → pgvector change are not migrated by `./setup.sh`
+  (it only warns with a `!!` line). Run `./reset.sh --all` once; this wipes all accounts' workflows and data.
 - **Ollama has no authentication.** A student could delete a model through an HTTP Request node.
   `./check.sh` shows it (missing model) and `./setup.sh` restores it.
 - **Docling without CUDA.** On the tower, `./check.sh` warns if Docling cannot use CUDA. It then runs on the CPU,

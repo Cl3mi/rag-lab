@@ -35,6 +35,26 @@ def render_workbook(data: dict, out_path: Path) -> Path:
     return out_path
 
 
+def render_facts(data: dict, out_path: Path) -> Path:
+    """A tiny plain workbook (header + a few facts) for the share demo."""
+    wb = Workbook()
+    ws = wb.active
+    ws.title = data["sheet"]
+    ws.append(data["columns"])
+    for row in data["rows"]:
+        ws.append(row)
+    for cell in ws[1]:
+        cell.font = Font(bold=True)
+    ws.column_dimensions["A"].width = 18
+    ws.column_dimensions["B"].width = 70
+    wb.properties.creator = "M. Huber"
+    wb.properties.created = datetime(2024, 8, 12, 9, 0)
+    wb.properties.modified = datetime(2024, 8, 12, 9, 0)
+    wb.save(out_path)
+    _normalize_zip(out_path)
+    return out_path
+
+
 def _normalize_zip(path: Path) -> None:
     """openpyxl stamps 'modified' with now and zip entries with build time; pin both."""
     with zipfile.ZipFile(path) as zin:

@@ -8,14 +8,14 @@ import httpx
 
 from .access import terminal_qr, write_png
 from .accounts import ACCOUNT_NAMES, ALL_ACCOUNTS, AccountStore
-from .checks import format_results, run_checks, run_load, run_rag_check
+from .checks import format_results, run_checks, run_load, run_rag_check, run_share_check, run_stress_check
 from .config import Settings
 from .handouts import render_handouts
 from .litellm import LiteLLMClient
 from .n8n import N8nClient, N8nError
 from . import rag
 from .provision import ProvisionError, Provisioner
-from .qdrant import QdrantClient
+from .vectordb import VectorDB
 from .templates import load_code, load_golden_set, load_templates
 
 
@@ -30,6 +30,10 @@ def build_parser() -> argparse.ArgumentParser:
     check.add_argument("--load", action="store_true", help="also run 10 parallel embed+chat requests")
     check.add_argument("--rag", action="store_true",
                        help="only the RAG regression on the hidden ragcheck account (slow, resets ragcheck)")
+    check.add_argument("--share", action="store_true",
+                       help="only workflow 06 end to end (as ragcheck) and 8 parallel local-chat questions")
+    check.add_argument("--stress", action="store_true",
+                       help="8 students at once: index, evaluate, ask 06 (slow; RESETS student01-08 afterwards)")
     access = sub.add_parser("access", help="print QR code for the lab URL")
     access.add_argument("--url", required=True)
     access.add_argument("--png", help="also write a PNG to this path")
@@ -73,7 +77,8 @@ def main(argv: list[str] | None = None) -> int:
     store = AccountStore.load(Path(settings.state_dir) / "accounts.json", settings.email_domain)
     n8n_factory = lambda: N8nClient(settings.n8n_url)
     litellm = LiteLLMClient(settings.litellm_url, settings.litellm_master_key)
-    qdrant = QdrantClient(settings.qdrant_url, settings.qdrant_api_key)
+    vectordb = VectorDB(settings.vector_dsn, settings.admin_dsn, database=settings.vector_database,
+                        protect=(settings.pg_database, "litellm", "postgres"))
 
     if args.command == "handouts":
         path = Path(settings.state_dir) / "handouts.html"
@@ -83,19 +88,30 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     workflows_dir = Path(settings.workflows_dir)
-    make_provisioner = lambda: Provisioner(settings, store, n8n_factory, litellm, qdrant,
+    make_provisioner = lambda: Provisioner(settings, store, n8n_factory, litellm, vectordb,
                                            load_templates(workflows_dir), code=load_code(workflows_dir),
                                            golden_set=load_golden_set(Path(settings.golden_set)))
 
     if args.command == "check" and args.rag:
         log = lambda message: print(message, flush=True)
-        results, summary = run_rag_check(settings, store, n8n_factory, make_provisioner(), qdrant, _http_get, log=log)
+        results, summary = run_rag_check(settings, store, n8n_factory, make_provisioner(), vectordb, _http_get, log=log)
         print(f"\n{summary}\n")
         print(format_results(results))
         return 0 if all(r.ok for r in results) else 1
 
+    if args.command == "check" and args.stress:
+        log = lambda message: print(message, flush=True)
+        results = run_stress_check(settings, store, n8n_factory, make_provisioner(), log=log)
+        print(format_results(results))
+        return 0 if all(r.ok for r in results) else 1
+
+    if args.command == "check" and args.share:
+        results = run_share_check(settings, store, n8n_factory, litellm)
+        print(format_results(results))
+        return 0 if all(r.ok for r in results) else 1
+
     if args.command == "check":
-        results = run_checks(settings, store, n8n_factory, litellm, qdrant, _http_get)
+        results = run_checks(settings, store, n8n_factory, litellm, vectordb, _http_get)
         if args.load:
             results += run_load(settings, store, litellm)
         print(format_results(results))

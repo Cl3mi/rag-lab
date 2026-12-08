@@ -1,4 +1,4 @@
-"""In-memory stand-ins for the n8n, LiteLLM and Qdrant clients."""
+"""In-memory stand-ins for the n8n, LiteLLM and vector database clients."""
 import itertools
 
 from lab.litellm import LiteLLMError
@@ -75,7 +75,7 @@ class FakeN8nClient:
         self.s.workflows.pop(email, None)
 
     def list_credentials(self):
-        return [{"id": i, "name": c["name"]} for i, c in self.s.credentials.get(self.email, {}).items()]
+        return [{"id": i, "name": c["name"], "type": c["type"]} for i, c in self.s.credentials.get(self.email, {}).items()]
 
     def create_credential(self, name, type_, data):
         cid = f"c{next(_ids)}"
@@ -154,9 +154,21 @@ class FakeLiteLLM:
             del self.keys[key]
 
 
-class FakeQdrant:
+class FakeVectorDB:
     def __init__(self):
         self.deleted = []
+        self.database_ensured = 0
+        self.extension_ensured = 0
+        self.accounts = []  # (schema, role, password)
 
-    def delete_collection(self, name):
-        self.deleted.append(name)
+    def ensure_database(self):
+        self.database_ensured += 1
+
+    def ensure_extension(self):
+        self.extension_ensured += 1
+
+    def ensure_account(self, schema, role, password):
+        self.accounts.append((schema, role, password))
+
+    def delete_collection(self, schema):
+        self.deleted.append(schema)

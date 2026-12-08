@@ -31,8 +31,14 @@ MODE="$(lab_env LAB_MODE)"; MODE="${MODE:-gpu}"
 [[ -n "$(lab_env N8N_ENCRYPTION_KEY)" ]] || set_env_value N8N_ENCRYPTION_KEY "$(openssl rand -hex 24)"
 [[ -n "$(lab_env POSTGRES_PASSWORD)" ]] || set_env_value POSTGRES_PASSWORD "$(openssl rand -hex 16)"
 [[ -n "$(lab_env LITELLM_MASTER_KEY)" ]] || set_env_value LITELLM_MASTER_KEY "sk-$(openssl rand -hex 24)"
-[[ -n "$(lab_env QDRANT_API_KEY)" ]] || set_env_value QDRANT_API_KEY "$(openssl rand -hex 24)"
 [[ -n "$(lab_env LAB_OWNER_PASSWORD)" ]] || set_env_value LAB_OWNER_PASSWORD "Lab-$(openssl rand -hex 6)-7"
+
+# An .env from an older install lists only the embedders. Workflow 06 needs the local chat model too.
+models_now="$(lab_env LAB_OLLAMA_MODELS)"
+if [[ -n "$models_now" && ",${models_now// /}," != *",qwen2.5:3b,"* ]]; then
+  set_env_value LAB_OLLAMA_MODELS "$models_now,qwen2.5:3b"
+  echo "LAB_OLLAMA_MODELS now includes qwen2.5:3b (the local chat model for workflow 06)."
+fi
 
 if [[ -z "$(lab_env LAB_HOST)" ]]; then
   first_ip="$(candidate_ips | awk 'NR==1 { print $2 }')"
@@ -94,6 +100,15 @@ for model in "${models[@]}"; do
   [[ -n "$model" ]] || continue
   compose exec -T ollama ollama pull "$model"
 done
+
+section "Warming the local chat model"
+# Loads it into GPU memory now, so the first student's question does not wait for a cold start.
+# The tag must match litellm/config.yaml (local-chat) and LAB_OLLAMA_MODELS.
+if compose exec -T ollama ollama run qwen2.5:3b "ok" >/dev/null 2>&1; then
+  pass "qwen2.5:3b loaded"
+else
+  echo "  warm-up failed - the first question will be slow"
+fi
 
 section "Provisioning accounts"
 if ! lab setup; then

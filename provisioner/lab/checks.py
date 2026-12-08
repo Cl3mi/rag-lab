@@ -34,12 +34,12 @@ def _expect(condition: bool, message: str) -> None:
         raise RuntimeError(message)
 
 
-def run_checks(settings: Settings, store: AccountStore, n8n_factory: Callable, litellm, qdrant,
+def run_checks(settings: Settings, store: AccountStore, n8n_factory: Callable, litellm, vectordb,
                http_get: Callable[[str], tuple[int, str]]) -> list[Result]:
     results = [
         _check("n8n ready", lambda: _expect(n8n_factory().is_ready(), "not ready")),
         _check("litellm ready", lambda: _expect(litellm.is_ready(), "not ready")),
-        _check("qdrant ready (with API key)", lambda: _expect(qdrant.is_ready(), "not reachable or key rejected")),
+        _check("pgvector ready (extension installed)", lambda: _expect(vectordb.is_ready(), "not reachable or extension missing")),
         _check("docling ready", lambda: _expect(http_get(f"{settings.docling_url}/health")[0] == 200, "not ready")),
         _check("ollama models", lambda: _ollama_models(settings, http_get)),
     ]
@@ -77,10 +77,10 @@ def _chat_results(settings: Settings, litellm, api_key: str) -> list[Result]:
     try:
         models = litellm.chat_models(settings.embed_models)
     except Exception as exc:
-        return [Result("chat via uni API", False, str(exc))]
+        return [Result("chat models", False, str(exc))]
     if not models:
-        return [Result("chat via uni API", False, "no chat model configured in litellm/config.yaml")]
-    return [_check(f"chat {model} via uni API", lambda m=model: _chat(litellm, api_key, m)) for model in models]
+        return [Result("chat models", False, "no chat model configured in litellm/config.yaml")]
+    return [_check(f"chat {model}", lambda m=model: _chat(litellm, api_key, m)) for model in models]
 
 
 def _chat(litellm, api_key: str, model: str) -> str:
@@ -113,6 +113,7 @@ def run_load(settings: Settings, store: AccountStore, litellm) -> list[Result]:
         try:
             litellm.embed(acc.litellm_key, settings.embed_models[0], CHECK_TEXT)
             litellm.chat(acc.litellm_key, model, "Antworte nur mit: ok")
+            litellm.chat(acc.litellm_key, settings.local_chat_model, "Antworte nur mit: ok")
             return Result(f"load {acc.name}", True, f"{time.monotonic() - start:.1f}s")
         except Exception as exc:
             return Result(f"load {acc.name}", False, str(exc))
@@ -125,6 +126,103 @@ def run_load(settings: Settings, store: AccountStore, litellm) -> list[Result]:
     failed = sum(not r.ok for r in results)
     results.append(Result("load summary", failed == 0, f"{len(accounts)} parallel runs in {total:.1f}s, {failed} failed"))
     return results
+
+
+SHARE_FACT = "bruno"  # the invented mascot in lab/share/Mitarbeiter-Fakten.xlsx; no model knows it
+SHARE_PARALLEL = 8
+
+
+def run_share_check(settings: Settings, store: AccountStore, n8n_factory: Callable, litellm,
+                    driver=rag) -> list[Result]:
+    """Workflow 06 end to end as ragcheck, then SHARE_PARALLEL simultaneous questions to the local model.
+
+    A broken run FAILS; an answer that misses the fact only WARNS (LLM-dependent, like the RAG check)."""
+    return [_share_answer(store, n8n_factory, driver), _share_parallel(settings, store, litellm)]
+
+
+def _share_answer(store: AccountStore, n8n_factory: Callable, driver) -> Result:
+    name = "06 answers from the shared file"
+    acc = store.get(CHECK_ACCOUNT)
+    try:
+        session = n8n_factory()
+        session.login(acc.email, acc.password)
+        execution_id = driver.run(session, driver.WF_ASK, "Start", timeout=180)
+        answer = str(driver.node_output(session, execution_id, "Agent").get("output", "")).replace("\n", " ")
+    except Exception as exc:
+        return Result(name, False, str(exc))
+    if SHARE_FACT in answer.lower():
+        return Result(name, True, answer[:60])
+    return Result(name, True, f"expected 'Bruno', got {answer[:60]!r}", warn=True)
+
+
+def _share_parallel(settings: Settings, store: AccountStore, litellm) -> Result:
+    def one(acc) -> str | None:
+        try:
+            litellm.chat(acc.litellm_key, settings.local_chat_model, "Antworte nur mit: ok")
+            return None
+        except Exception as exc:
+            return str(exc)
+
+    accounts = store.accounts()[:SHARE_PARALLEL]
+    started = time.monotonic()
+    with ThreadPoolExecutor(max_workers=len(accounts)) as pool:
+        errors = [e for e in pool.map(one, accounts) if e]
+    detail = f"{len(accounts)} parallel questions in {time.monotonic() - started:.1f}s, {len(errors)} failed"
+    if errors:
+        detail += f" ({errors[0]})"
+    return Result("local-chat parallel", not errors, detail)
+
+
+STRESS_USERS = 8
+STRESS_ASKS = 3
+
+
+def run_stress_check(settings: Settings, store: AccountStore, n8n_factory: Callable, provisioner, driver=rag,
+                     users: int = STRESS_USERS, asks: int = STRESS_ASKS,
+                     log: Callable[[str], None] = lambda message: None) -> list[Result]:
+    """`users` students work at the same time, like in the lecture: all index the documents (Docling, embeddings,
+    pgvector), then all run 04 Evaluate (9 questions each through 02 Chat and the LLM), then all ask 06 `asks` times.
+
+    Uses the first student/tutor accounts (never ragcheck) and RESETS them at the end: run it before the course."""
+    accounts = [acc for acc in store.accounts() if acc.name != CHECK_ACCOUNT][:users]
+    phases = [
+        (f"stress: 01 Index documents ({len(accounts)} users)",
+         lambda session: driver.run(session, driver.WF_INDEX, timeout=1800)),
+        (f"stress: 04 Evaluate, 9 questions each ({len(accounts)} users)",
+         lambda session: driver.run(session, driver.WF_EVALUATE, timeout=1800)),
+        (f"stress: 06 Ask the Excel x{asks} ({len(accounts)} users)",
+         lambda session: [driver.run(session, driver.WF_ASK, "Start", timeout=300) for _ in range(asks)]),
+    ]
+    results = []
+    try:
+        for name, action in phases:
+            log(f"{name} ...")
+            results.append(_stress_phase(name, accounts, n8n_factory, action))
+    finally:
+        log("stress: resetting the accounts it used ...")
+        provisioner.reset([acc.name for acc in accounts])
+    return results
+
+
+def _stress_phase(name: str, accounts: list, n8n_factory: Callable, action: Callable) -> Result:
+    def one(acc) -> tuple[float, str | None]:
+        started = time.monotonic()
+        try:
+            session = n8n_factory()
+            session.login(acc.email, acc.password)
+            action(session)
+            return time.monotonic() - started, None
+        except Exception as exc:  # a failing student is a red line, never a crash of the whole phase
+            return time.monotonic() - started, f"{acc.name}: {exc}"
+
+    with ThreadPoolExecutor(max_workers=len(accounts)) as pool:
+        outcomes = list(pool.map(one, accounts))
+    seconds = sorted(s for s, _ in outcomes)
+    errors = [e for _, e in outcomes if e]
+    detail = f"median {seconds[len(seconds) // 2]:.0f}s, max {seconds[-1]:.0f}s, {len(errors)} failed"
+    if errors:
+        detail += f" ({errors[0]})"
+    return Result(name, not errors, detail)
 
 
 def format_results(results: list[Result]) -> str:
@@ -163,7 +261,7 @@ FIXED_STATES = [s for s in RAG_STATES if s != NAIVE]
 RAG_PAGES = {"chunks": "Chunk inspector", "results": "Evaluation results"}
 
 
-def run_rag_check(settings: Settings, store: AccountStore, n8n_factory: Callable, provisioner, qdrant,
+def run_rag_check(settings: Settings, store: AccountStore, n8n_factory: Callable, provisioner, vectordb,
                   http_get: Callable[[str], tuple[int, str]], driver=rag,
                   log: Callable[[str], None] = lambda message: None) -> tuple[list[Result], str]:
     """Drives ragcheck through the three states of spec §11 and asserts the expected effects.
@@ -179,7 +277,7 @@ def run_rag_check(settings: Settings, store: AccountStore, n8n_factory: Callable
             log(f"rag: {state} ...")
             started = time.monotonic()
             try:
-                run_, sources = _rag_state(acc, state, config, n8n_factory, provisioner, qdrant, driver)
+                run_, sources = _rag_state(acc, state, config, n8n_factory, provisioner, vectordb, driver)
             except Exception as exc:  # a broken state is a red line; the next state still runs
                 results.append(Result(f"rag {state}: index + evaluate", False, str(exc)))
                 continue
@@ -197,7 +295,7 @@ def run_rag_check(settings: Settings, store: AccountStore, n8n_factory: Callable
     return results, rag_summary(runs)
 
 
-def _rag_state(acc, state: str, config: dict, n8n_factory, provisioner, qdrant, driver) -> tuple[dict, set[str]]:
+def _rag_state(acc, state: str, config: dict, n8n_factory, provisioner, vectordb, driver) -> tuple[dict, set[str]]:
     provisioner.reset([CHECK_ACCOUNT])
     session = n8n_factory()
     session.login(acc.email, acc.password)
@@ -210,7 +308,7 @@ def _rag_state(acc, state: str, config: dict, n8n_factory, provisioner, qdrant, 
     run_ = driver.latest_run(session)
     if run_.get("label") not in (None, state):
         raise RuntimeError(f'latest saved run is "{run_.get("label")}", expected "{state}"')
-    return run_, qdrant.sources(acc.collection)
+    return run_, vectordb.sources(acc.schema)
 
 
 def _same_files(expected: frozenset[str], found: set[str]) -> str:

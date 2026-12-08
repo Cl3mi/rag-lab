@@ -7,7 +7,7 @@ BASE_ENV = {
     "LAB_OWNER_EMAIL": "instructor@lab.local",
     "LAB_OWNER_PASSWORD": "Owner-1234",
     "LITELLM_MASTER_KEY": "sk-master",
-    "QDRANT_API_KEY": "qkey",
+    "POSTGRES_PASSWORD": "pg pw/1",
 }
 
 
@@ -17,7 +17,10 @@ def test_from_env_reads_required_values_and_defaults():
     assert s.owner_password == "Owner-1234"
     assert s.n8n_url == "http://n8n:5678"
     assert s.litellm_url == "http://litellm:4000"
-    assert s.qdrant_url == "http://qdrant:6333"
+    assert (s.pg_host, s.pg_database, s.pg_user) == ("postgres", "n8n", "lab")
+    assert s.vector_dsn == "postgresql://lab:pg%20pw%2F1@postgres:5432/vectors"
+    assert s.admin_dsn == "postgresql://lab:pg%20pw%2F1@postgres:5432/n8n"
+    assert s.vector_database == "vectors"
     assert s.email_domain == "lab.local"
     assert s.embed_models == ("embed-bge-m3", "embed-nomic")
     assert s.public_url == "http://10.0.0.5/"
@@ -67,3 +70,25 @@ def test_public_url_defaults_to_lan_host():
 def test_public_url_uses_https_public_host_when_set():
     s = Settings.from_env({**BASE_ENV, "PUBLIC_HOST": "n8n.clxmi.com"})
     assert s.public_url == "https://n8n.clxmi.com/"
+
+
+def test_postgres_password_is_required():
+    env = {k: v for k, v in BASE_ENV.items() if k != "POSTGRES_PASSWORD"}
+    with pytest.raises(ConfigError, match="POSTGRES_PASSWORD"):
+        Settings.from_env(env)
+
+
+def test_vector_database_can_be_overridden():
+    s = Settings.from_env({**BASE_ENV, "LAB_VECTOR_DB": "v2"})
+    assert s.vector_database == "v2"
+    assert s.vector_dsn.endswith("/v2")
+    assert s.admin_dsn.endswith("/n8n")
+
+
+def test_local_chat_model_defaults_and_can_be_overridden():
+    assert Settings.from_env(BASE_ENV).local_chat_model == "local-chat"
+    assert Settings.from_env({**BASE_ENV, "LAB_LOCAL_CHAT_MODEL": "lc2"}).local_chat_model == "lc2"
+
+
+def test_ollama_models_default_includes_the_local_chat_model():
+    assert "qwen2.5:3b" in Settings.from_env(BASE_ENV).ollama_models
