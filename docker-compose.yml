@@ -111,7 +111,7 @@ services:
       resources:
         reservations:
           devices:
-            - { driver: nvidia, device_ids: ["0"], capabilities: [gpu] }
+            - { driver: nvidia, device_ids: ["${OLLAMA_GPU:-0}"], capabilities: [gpu] }
 
   docling:
     image: ${DOCLING_IMAGE}
@@ -127,7 +127,7 @@ services:
       resources:
         reservations:
           devices:
-            - { driver: nvidia, device_ids: ["1"], capabilities: [gpu] }
+            - { driver: nvidia, device_ids: ["${DOCLING_GPU:-1}"], capabilities: [gpu] }
 
   labcheck:
     build: ./labcheck

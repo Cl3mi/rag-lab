@@ -33,18 +33,23 @@ compose build provisioner >/dev/null 2>&1 && pass "provisioner image is current"
 if [[ "$MODE" == "gpu" ]]; then pass "LAB_MODE=gpu"; else fail "LAB_MODE=$MODE" "this test is for the tower hardware: set LAB_MODE=gpu (./setup.sh)"; fi
 if command -v nvidia-smi >/dev/null; then
   gpus="$(nvidia-smi -L | wc -l)"
-  if [[ "$gpus" -ge 2 ]]; then pass "$gpus GPUs visible to the host"; else warn "only $gpus GPU visible" "ollama uses GPU 0, docling GPU 1 (docker-compose.yml)"; fi
+  if [[ "$gpus" -ge 2 ]]; then pass "$gpus GPUs visible to the host"; else pass "$gpus GPU visible" "ollama and docling share it (DOCLING_GPU=$(lab_env DOCLING_GPU) in .env)"; fi
   nvidia-smi --query-gpu=index,name,memory.used,memory.total --format=csv,noheader | sed 's/^/      /'
 else
   fail "nvidia-smi not found" "install the NVIDIA driver"
 fi
-for model in bge-m3 nomic-embed-text qwen2.5:3b; do
+for model in bge-m3 nomic-embed-text; do
   if compose exec -T ollama ollama list 2>/dev/null | grep -q "^$model"; then pass "ollama has $model"; else fail "ollama is missing $model" "run ./setup.sh"; fi
 done
+# The local chat model is optional: the lab's chat runs on the remote uni API.
+if compose exec -T ollama ollama list 2>/dev/null | grep -q "^qwen2.5:3b"; then pass "ollama has qwen2.5:3b"; else warn "ollama is missing qwen2.5:3b" "only workflow 06 (local model) needs it; run ./setup.sh"; fi
 [[ $REPORT_FAIL -eq 0 ]] && STAGES+=("PASS  Preflight") || STAGES+=("FAIL  Preflight")
 
 stage "Services, GPUs, accounts   (./check.sh)" ./check.sh
-stage "Workflow 06 + local model  (./check.sh --share)" ./check.sh --share
+# The local model is a bonus on a one-GPU tower: a failure here is a warning, the remote uni API carries the lab.
+section "Workflow 06 + local model  (./check.sh --share)"
+if ./check.sh --share; then STAGES+=("PASS  Workflow 06 + local model (./check.sh --share)")
+else STAGES+=("WARN  Workflow 06 + local model (optional on one GPU): see above"); fi
 stage "10 parallel requests       (./check.sh --load)" ./check.sh --load
 stage "RAG regression             (./check.sh --rag)" ./check.sh --rag
 
@@ -63,7 +68,7 @@ fi
 section "Models resident in GPU memory (ollama ps)"
 compose exec -T ollama ollama ps | sed 's/^/      /'
 loaded="$(compose exec -T ollama ollama ps | grep -c -E "bge-m3|nomic-embed-text|qwen2.5")"
-if [[ "$loaded" -ge 3 ]]; then pass "bge-m3, nomic and qwen2.5:3b are all resident"; else warn "only $loaded of the 3 models are resident" "an evicted model reloads on the next request; check OLLAMA_MAX_LOADED_MODELS and GPU memory"; fi
+if [[ "$loaded" -ge 3 ]]; then pass "bge-m3, nomic and qwen2.5:3b are all resident"; else warn "only $loaded of the 3 models are resident" "an evicted model reloads on the next request; on one GPU shared with docling this is expected under load"; fi
 
 section "Result"
 printf '%s\n' "${STAGES[@]}"

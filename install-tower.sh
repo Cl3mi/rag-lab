@@ -40,7 +40,7 @@ if command -v docker >/dev/null; then
 fi
 if command -v nvidia-smi >/dev/null && nvidia-smi -L >/dev/null 2>&1; then
   gpus="$(nvidia-smi -L | wc -l)"
-  if [[ "$gpus" -ge 2 ]]; then pass "$gpus GPUs visible"; else fail "only $gpus GPU visible" "docker-compose.yml puts ollama on GPU 0 and docling on GPU 1"; fi
+  if [[ "$gpus" -ge 2 ]]; then pass "$gpus GPUs visible"; else pass "1 GPU visible" "ollama and docling will share it (setup.sh sets DOCLING_GPU=0)"; fi
   nvidia-smi -L | sed 's/^/      /'
 else
   fail "nvidia-smi does not work" "install the NVIDIA driver and reboot"

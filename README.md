@@ -98,8 +98,12 @@ git clone git@github.com:Cl3mi/rag-lab.git rag-lab && cd rag-lab     # or: git p
 ./install-tower.sh --stress          # finds .env (here or on the stick), checks the machine, installs, tests
 ```
 
-`./install-tower.sh` can be run again at any time. It (1) checks the machine: docker, 2 GPUs, containers can use the
-GPUs, free ports 80/443, disk space, registry reachable; (2) finds the `.env` (in the repo, on a mounted USB stick, or
+The tower has **one GPU**: `setup.sh` puts ollama and docling both on GPU 0 (`OLLAMA_GPU`/`DOCLING_GPU` in `.env`;
+two GPUs split them automatically). The local model (workflow 06) is optional there: a failure shows as WARN, and the lab's
+chat runs on the remote uni API.
+
+`./install-tower.sh` can be run again at any time. It (1) checks the machine: docker, the GPU (one is enough), containers can use the
+GPU, free ports 80/443, disk space, registry reachable; (2) finds the `.env` (in the repo, on a mounted USB stick, or
 `./install-tower.sh /path/to/.env`), fixes Windows line endings, checks `LAB_MODE=gpu` and `UNI_*` (plus the tunnel
 values when `PUBLIC_HOST` is set) and refuses to swap in a `.env` with a different encryption key over existing data;
 (3) runs `./setup.sh`, retried up to 3 times (image pulls fail now and then); (4) resets the accounts once if an old

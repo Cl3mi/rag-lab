@@ -197,7 +197,10 @@ def run_stress_check(settings: Settings, store: AccountStore, n8n_factory: Calla
     try:
         for name, action in phases:
             log(f"{name} ...")
-            results.append(_stress_phase(name, accounts, n8n_factory, action))
+            result = _stress_phase(name, accounts, n8n_factory, action)
+            if not result.ok and "06 Ask" in name:  # the local model is optional on a one-GPU tower
+                result = Result(result.name, True, f"{result.detail} (local model is optional)", warn=True)
+            results.append(result)
     finally:
         log("stress: resetting the accounts it used ...")
         provisioner.reset([acc.name for acc in accounts])

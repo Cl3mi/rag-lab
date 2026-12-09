@@ -483,7 +483,15 @@ def test_stress_a_worker_that_cannot_log_in_is_a_failure_not_a_crash(ctx):
     settings, store = ctx
     results = run_stress_check(settings, store, lambda: BadSession(StressDriver()), RecordingProvisioner(),
                                driver=StressDriver())
-    assert all(not r.ok and "8 failed" in r.detail for r in results)
+    assert all("8 failed" in r.detail for r in results)
+    assert not results[0].ok and not results[1].ok
+    assert results[2].ok and results[2].warn  # 06 uses the optional local model
+
+
+def test_stress_a_failing_06_is_only_a_warning(ctx):
+    first = ctx[1].accounts()[0]
+    results, _ = stress(ctx, StressDriver(fail_for={(first.email, "06 Ask the Excel")}))
+    assert results[2].ok and results[2].warn and "1 failed" in results[2].detail
 
 
 def test_stress_detail_reports_timings(ctx):

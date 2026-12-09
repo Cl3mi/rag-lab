@@ -78,6 +78,13 @@ if [[ "$MODE" == "gpu" ]]; then
     echo "$gpu_out" >&2
     die "Docker cannot see the GPUs. Check the NVIDIA Container Toolkit (nvidia-ctk runtime configure)."
   fi
+  # Two GPUs: ollama on 0, docling on 1. One GPU: both share GPU 0. Explicit values in .env win.
+  gpu_count="$(grep -c '^GPU ' <<< "$gpu_out")"
+  [[ -n "$(lab_env OLLAMA_GPU)" ]] || set_env_value OLLAMA_GPU 0
+  if [[ -z "$(lab_env DOCLING_GPU)" ]]; then
+    set_env_value DOCLING_GPU "$([[ "$gpu_count" -ge 2 ]] && echo 1 || echo 0)"
+    [[ "$gpu_count" -ge 2 ]] || echo "One GPU found: ollama and docling share GPU 0 (DOCLING_GPU=0)."
+  fi
 fi
 
 mkdir -p state lab/docs
