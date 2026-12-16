@@ -1,5 +1,7 @@
 # RAG Lab
 
+[![CI](https://github.com/Cl3mi/rag-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/Cl3mi/rag-lab/actions/workflows/ci.yml)
+
 Pre-configured n8n RAG lab for a Business Informatics master course: one tower PC serves
 10 isolated n8n accounts (`student01`-`student08`, `tutor01`-`tutor02`) with ready-made access to the university LLMs,
 local embedding models (GPU), a vector database and a document parser. Students only need a browser.
